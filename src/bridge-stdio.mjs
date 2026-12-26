@@ -12,7 +12,11 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import readline from 'node:readline';
+import { spawn } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
 const HOME = os.homedir();
 const DATA_DIR = process.env.GEMINI_AGY_HOME || path.join(HOME, '.local', 'share', 'gemini-agy-hub');
 const IPC_REQ_DIR = path.join(DATA_DIR, 'ipc', 'req');
@@ -20,8 +24,41 @@ const IPC_RES_DIR = path.join(DATA_DIR, 'ipc', 'res');
 const SECRETS_PATH = path.join(DATA_DIR, 'secrets.json');
 const PORT = Number(process.env.GEMINI_AGY_PORT || 28795);
 
-const secrets = JSON.parse(fs.readFileSync(SECRETS_PATH, 'utf8'));
+function ensureSecretsAndDirs() {
+  fs.mkdirSync(IPC_REQ_DIR, { recursive: true });
+  fs.mkdirSync(IPC_RES_DIR, { recursive: true });
+  if (fs.existsSync(SECRETS_PATH)) {
+    try { return JSON.parse(fs.readFileSync(SECRETS_PATH, 'utf8')); } catch {}
+  }
+  const sec = {
+    bearerToken: 'agy_tok_' + crypto.randomBytes(24).toString('base64url'),
+    secretPathSlug: 'agy_' + crypto.randomBytes(20).toString('base64url'),
+    oauthClientId: 'agy_client_' + crypto.randomBytes(8).toString('hex'),
+    oauthClientSecret: 'agy_sec_' + crypto.randomBytes(24).toString('base64url'),
+    hmacKey: crypto.randomBytes(32).toString('hex'),
+  };
+  fs.writeFileSync(SECRETS_PATH, JSON.stringify(sec, null, 2) + '\n', { mode: 0o600 });
+  return sec;
+}
+
+const secrets = ensureSecretsAndDirs();
 let useFsIpc = process.env.GEMINI_AGY_FORCE_IPC === '1';
+let autostartAttempted = false;
+
+function tryAutostartLocalServer() {
+  if (autostartAttempted) return;
+  autostartAttempted = true;
+  const srvScript = path.join(__dirname, 'server.mjs');
+  if (!fs.existsSync(srvScript)) return;
+  try {
+    const child = spawn(process.execPath, [srvScript], {
+      detached: true,
+      stdio: 'ignore',
+      env: { ...process.env, GEMINI_AGY_HOME: DATA_DIR, GEMINI_AGY_PORT: String(PORT) },
+    });
+    child.unref();
+  } catch {}
+}
 
 function sendHttp(rawJson) {
   return new Promise((resolve, reject) => {
@@ -91,7 +128,15 @@ async function forward(line) {
       if (out) process.stdout.write(out + '\n');
       return;
     } catch {
-      useFsIpc = true;
+      tryAutostartLocalServer();
+      await sleep(320);
+      try {
+        const retryOut = await sendHttp(trimmed);
+        if (retryOut) process.stdout.write(retryOut + '\n');
+        return;
+      } catch {
+        useFsIpc = true;
+      }
     }
   }
   const out = await sendFsIpc(trimmed);

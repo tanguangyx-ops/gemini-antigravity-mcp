@@ -31,5 +31,11 @@ fi
 TMP_CLONE="$(mktemp -d "${TMPDIR:-/tmp}/gemini-agy-mcp.XXXXXX")"
 trap 'rm -rf "$TMP_CLONE"' EXIT
 echo "⬇️  正在拉取 Gemini Antigravity MCP Hub 最新版本..."
-git clone --depth 1 "$REPO_URL" "$TMP_CLONE/repo"
+if command -v git >/dev/null 2>&1 && { [[ "$(uname -s)" != "Darwin" ]] || xcode-select -p >/dev/null 2>&1; }; then
+  git clone --depth 1 "$REPO_URL" "$TMP_CLONE/repo"
+else
+  TARBALL_URL="${GEMINI_AGY_TARBALL_URL:-https://codeload.github.com/tanguangyx-ops/gemini-antigravity-mcp/tar.gz/refs/heads/main}"
+  mkdir -p "$TMP_CLONE/repo"
+  curl -fsSL "$TARBALL_URL" | tar -xz -C "$TMP_CLONE/repo" --strip-components=1
+fi
 node "$TMP_CLONE/repo/bin/cli.mjs" install "$@"

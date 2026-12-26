@@ -1,7 +1,7 @@
 {
   "name": "gemini-antigravity-mcp",
   "displayName": "Antigravity Hub + GPT 无限双脑",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Unlock full Antigravity capabilities (unsandboxed terminal, atomic file edits, V4A patch, AST code outline, clipboard) in macOS Gemini.app + built-in GPT-Unlimited / Codex dual-brain delegation.",
   "logo": "assets/logo.svg",
   "author": {

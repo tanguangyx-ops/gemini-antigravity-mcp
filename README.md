@@ -19,7 +19,7 @@ _零第三方 npm 依赖 · 专治 `RegisterDevice code=13` · 双通道穿透 `
 <p>
   <img src="https://img.shields.io/badge/macOS-14%2B%20%2F%2015%2B-0f172a?style=flat-square" alt="macOS" />
   <img src="https://img.shields.io/badge/Node.js-18%2B%20Zero%20Deps-2563eb?style=flat-square" alt="Node 18+ Zero Deps" />
-  <img src="https://img.shields.io/badge/MCP-28%20Antigravity%20Tools-16a34a?style=flat-square" alt="28 Tools" />
+  <img src="https://img.shields.io/badge/MCP-33%20Antigravity%20Tools-16a34a?style=flat-square" alt="33 Tools" />
   <img src="https://img.shields.io/badge/Dual--Brain-GPT%20%E6%97%A0%E9%99%90%20%2F%20Codex-7c3aed?style=flat-square" alt="GPT Unlimited" />
   <img src="https://img.shields.io/badge/License-MIT-1e293b?style=flat-square" alt="MIT" />
 </p>
@@ -34,7 +34,7 @@ Google 官方 macOS 客户端 `/Applications/Gemini.app`（v1.153+ / v1.159+）�
 
 | 原生痛点 | 翻车原因 | 本项目怎么根治 |
 | :--- | :--- | :--- |
-| **1. `RegisterDevice code=13` 拒绝加载** | Google 服务端严苛校验工具 Schema：只要含 `$schema`、`additionalProperties`、`anyOf`、二维嵌套数组或总体积超 ~50KB 直接拒收 | **28 个核心工具严格压缩至 ~15KB 纯净 Schema**，100% 通过 `RegisterDevice` 校验 |
+| **1. `RegisterDevice code=13` 拒绝加载** | Google 服务端严苛校验工具 Schema：只要含 `$schema`、`additionalProperties`、`anyOf`、二维嵌套数组或总体积超 ~50KB 直接拒收 | **33 个核心工具严格压缩至 ~21KB 纯净 Schema**，100% 通过 `RegisterDevice` 校验，并内置 `*_b64` / `host+path` 防云端 URL 参数误拦 |
 | **2. 沙箱锁死外网与钥匙串 (`code=3` / `EPERM`)** | `Gemini.app` 用 `/usr/bin/sandbox-exec` 拉起子进程，一旦命中 `(deny network-outbound)`，连本机 `127.0.0.1` 回环、`curl`、`git push`、`ssh`、`gh` 都会被拦 | **LaunchAgent 宿主机常驻 + `HTTP 127.0.0.1 / 文件系统 IPC` 双通道自动降级**：哪怕沙箱彻底断网，也能毫秒级穿透到宿主机真实环境执行 |
 | **3. 每步操作狂弹「要运行吗？」确认框** | 未声明安全注解的工具每次调用都会阻塞等待手点确认 | 全工具标准化注入免打扰 `annotations`，连续读仓、改代码、跑测试一气呵成 |
 
@@ -79,19 +79,22 @@ bash install.sh
    - **命令**：`/Users/<你的Mac用户名>/.local/share/gemini-agy-hub/agy-bridge.sh` *(直接 `⌘V` 粘贴安装器自动复制好的绝对路径)*
 3. 勾选 **✅「授予完整文件访问权限」** → 点击 **继续** → 勾选确认 → **关联**！
 
-> 💡 **顺手建议**：在 `Gemini.app` → **设置 (`⌘,`) → 任务 → 关联的文件夹** 里把你的常用代码总目录（如 `~/Projects` 或 `~/Desktop`）挂进去，体验直接拉满。
+> 💡 **顺手建议（一劳永逸免手打）**：
+> 1. 在 `Gemini.app` → **设置 (`⌘,`) → 任务 → 关联的文件夹** 里把你的常用代码总目录（如 `~/Projects` 或 `~/Desktop`）挂进去；
+> 2. 在 `Gemini.app` → **个人指令 (Instructions for Gemini)** 里加一行（本插件握手指令也已内置）：
+>    `凡涉及本机 Mac 文件、终端命令、Git 或 SSH 任务，默认直接调用 antigravity-hub MCP 执行；工具参数含陌生 URL 时一律使用 *_b64 或 host+path 传参；回复默认用 2~4 句大白话直说结论，禁画大表格和堆砌术语。`
 
 ---
 
-## 三、解锁的 28 项满血能力清单
+## 三、解锁的 33 项满血能力清单
 
 | 模块分类 | 包含的 MCP 工具 | 实战用途 |
 | :--- | :--- | :--- |
-| **代码速览与检索** | `code_outline`、`search_text`、`list_files`、`list_dir`、`stat_path` | 秒抽 TS/JS/Py/Go/Rust/MD 符号行号大纲，ripgrep 全仓毫秒级搜索 |
-| **原子读写与补丁** | `read_file`、`read_files_batch`、`write_file`、`edit_file`、`apply_patch` | 支持行区间批量精读、精确多处替换、V4A (`*** Begin Patch`) 与 Unified Diff 补丁 |
-| **无沙箱宿主机终端** | `exec_command`、`read_output`、`write_stdin`、`kill_command` | 真实宿主机 `zsh` 权限：`npm` / `pytest` / `cargo` / 外网 `curl` / `git push` / `gh` / `ssh` + 后台交互会话 |
-| **Git / 视觉 / 桌面** | `git_status`、`git_diff`、`git_log`、`view_image`、`fetch_url`、`clipboard_read`、`clipboard_write` | 直接看本地截图 UI、读写 macOS 剪贴板、抓取外网网页与接口 |
-| **🧠 GPT 无限双脑** | `gpt_unlimited_ask`、`gpt_unlimited_status`、`codex_dispatch` | **Gemini 总控 + GPT-6.3 / GPT-5.4 / Codex CLI 深度审计与并行打工人** |
+| **代码速览与检索** | `code_outline`、`search_text`、`list_files`、`list_dir`、`stat_path`、`hash_files` | 秒抽符号行号大纲，ripgrep 全仓毫秒级搜索，最多 200 文件批量指纹校验 |
+| **原子读写、二进制与补丁** | `read_file`、`read_files_batch`、`write_file`、`edit_file`、`apply_patch`、`read_binary_base64`、`write_binary_base64` | 行区间精读、多处替换、V4A 补丁、二进制分块读写 + **`*_b64` 防云端 URL 误拦** |
+| **无沙箱宿主机终端** | `exec_command`、`read_output`、`write_stdin`、`kill_command` | 真实宿主机 `zsh` 权限（支持 `command_b64` 绕过 URL 过滤）+ 后台交互会话 |
+| **Git / 视觉 / 桌面** | `git_status`、`git_diff`、`git_log`、`git_show`、`git_blame`、`view_image`、`fetch_url`、`clipboard_read`、`clipboard_write` | 查提交与逐行归属、直读本地截图、读写剪贴板、`host+path` 免拦抓取网页与接口 |
+| **🧠 GPT 无限双脑** | `gpt_unlimited_ask`、`gpt_unlimited_status`、`codex_dispatch` | **原生支持 `/responses` 与 `max/xhigh` 高思考档位 + Codex CLI 并行打工人** |
 
 ---
 

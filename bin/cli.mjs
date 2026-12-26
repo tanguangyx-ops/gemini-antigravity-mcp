@@ -11,6 +11,7 @@
 
 import fs from 'node:fs';
 import http from 'node:http';
+import crypto from 'node:crypto';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync, spawnSync } from 'node:child_process';
@@ -114,6 +115,18 @@ async function cmdInstall(flags) {
   fs.mkdirSync(path.join(DATA_DIR, 'ipc', 'req'), { recursive: true });
   fs.mkdirSync(path.join(DATA_DIR, 'ipc', 'res'), { recursive: true });
   fs.mkdirSync(BIN_DIR, { recursive: true });
+
+  const secretsPath = path.join(DATA_DIR, 'secrets.json');
+  if (!fs.existsSync(secretsPath)) {
+    const initSec = {
+      bearerToken: 'agy_tok_' + crypto.randomBytes(24).toString('base64url'),
+      secretPathSlug: 'agy_' + crypto.randomBytes(20).toString('base64url'),
+      oauthClientId: 'agy_client_' + crypto.randomBytes(8).toString('hex'),
+      oauthClientSecret: 'agy_sec_' + crypto.randomBytes(24).toString('base64url'),
+      hmacKey: crypto.randomBytes(32).toString('hex'),
+    };
+    fs.writeFileSync(secretsPath, JSON.stringify(initSec, null, 2) + '\n', { mode: 0o600 });
+  }
 
   copyTree(REPO_ROOT, runtimeDir);
 
