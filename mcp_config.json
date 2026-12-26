@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "antigravity-hub": {
+      "command": "/usr/bin/env",
+      "args": [
+        "node",
+        "${PLUGIN_ROOT}/src/bridge-stdio.mjs"
+      ]
+    }
+  }
+}

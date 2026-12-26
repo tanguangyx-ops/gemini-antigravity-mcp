@@ -1,0 +1,46 @@
+{
+  "name": "gemini-antigravity-mcp",
+  "version": "1.0.0",
+  "description": "Turn macOS Gemini.app into a full Antigravity IDE agent (unsandboxed terminal, atomic edits/patches, AST outline, clipboard, OAuth tunnel) + GPT-Unlimited Dual-Brain MCP plugin.",
+  "type": "module",
+  "bin": {
+    "gemini-agy-hub": "./bin/cli.mjs",
+    "gemini-antigravity-mcp": "./bin/cli.mjs"
+  },
+  "files": [
+    "assets",
+    "bin",
+    "src",
+    "skills",
+    "rules",
+    "plugin.json",
+    "mcp_config.json",
+    "promo.config.json",
+    "install.sh",
+    "uninstall.sh",
+    "README.md",
+    "README.en.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "keywords": [
+    "gemini",
+    "gemini-app",
+    "antigravity",
+    "mcp",
+    "model-context-protocol",
+    "codex",
+    "gpt",
+    "macos",
+    "agent",
+    "claude-code"
+  ],
+  "author": "tanguangyx-ops",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/tanguangyx-ops/gemini-antigravity-mcp.git"
+  }
+}

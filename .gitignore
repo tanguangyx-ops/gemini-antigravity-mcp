@@ -1,0 +1,7 @@
+node_modules/
+.DS_Store
+*.log
+.env
+secrets.json
+gpt-config.json
+ipc/
