@@ -4,8 +4,9 @@
   "apiBaseUrl": "https://api.tanguangku.com/v1",
   "defaultModel": "gpt-6.3-astra",
   "portalUrl": "https://api.tanguangku.com",
+  "qqGroup": "877852073",
   "repoUrl": "https://github.com/tanguangyx-ops/gemini-antigravity-mcp",
-  "contactText": "访问官网 https://api.tanguangku.com 或在 GitHub Issue / 主页置顶获取专属无限畅享 Key（支持 Codex CLI / Cursor / OpenCode / NextChat 一键直连）",
+  "contactText": "加入官方交流群 QQ 877852073 或访问官网 https://api.tanguangku.com 获取专属无限畅享 Key（支持 Codex CLI / Cursor / OpenCode / Gemini 双脑一键直连）",
   "highlights": [
     "原生满血 Codex / GPT 高思考档位（high / xhigh / max），非降智残血转发",
     "针对 Agent 高频读仓与多轮工具调用深度优化缓存命中，告别按 Token 烧钱焦虑",

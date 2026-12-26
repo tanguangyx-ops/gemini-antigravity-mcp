@@ -1,15 +1,18 @@
 {
   "name": "gemini-antigravity-mcp",
   "displayName": "Antigravity Hub + GPT 无限双脑",
-  "version": "1.1.0",
-  "description": "Unlock full Antigravity capabilities (unsandboxed terminal, atomic file edits, V4A patch, AST code outline, clipboard) in macOS Gemini.app + built-in GPT-Unlimited / Codex dual-brain delegation.",
+  "version": "1.2.0",
+  "description": "Unlock 37 full Antigravity tools, loopback /ui console, auto-checkpoint rollback, Local MCP Hub aggregator, sandbox-free macOS Gemini.app + Web OAuth 2.1 pairing, and GPT-Unlimited dual-brain delegation.",
   "logo": "assets/logo.svg",
   "author": {
     "name": "tanguangyx-ops",
     "url": "https://github.com/tanguangyx-ops"
   },
   "homepage": "https://github.com/tanguangyx-ops/gemini-antigravity-mcp",
-  "repository": "https://github.com/tanguangyx-ops/gemini-antigravity-mcp",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/tanguangyx-ops/gemini-antigravity-mcp.git"
+  },
   "license": "MIT",
   "keywords": [
     "gemini",
@@ -20,8 +23,8 @@
     "dual-brain"
   ],
   "suggestedPrompts": [
-    "用 code_outline 和 search_text 快速梳理当前仓库核心架构",
-    "在宿主机无沙箱终端运行测试并自动修复报错文件",
-    "调用 gpt_unlimited_ask 请 GPT 无限双脑对当前改动做深度代码审计"
+    "用 workspace_overview 一轮摸清当前仓库结构、Git 状态与端口进程",
+    "先做修改再跑测试，改错了直接用 checkpoints_manage 一键撤回",
+    "调用 gpt_unlimited_ask 请 GPT 无限双脑用 xhigh 档位做深度代码审计"
   ]
 }

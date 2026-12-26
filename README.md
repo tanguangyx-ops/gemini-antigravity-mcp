@@ -1,26 +1,31 @@
 <div align="center">
 
-<img src="./assets/logo.svg" width="76" height="76" alt="Gemini Antigravity MCP Hub" />
+<img src="./assets/hero-banner.png" width="100%" alt="Gemini Antigravity MCP Hub Hero Banner" />
+
+<br />
 
 # Gemini Antigravity MCP Hub
 
-**一行命令，让 macOS 官方 `Gemini.app` 长出满血 Antigravity IDE 的全套手脚 + GPT 无限双脑协同引擎**
+**一行命令、零第三方依赖，让 macOS `Gemini.app` 与网页端 `gemini.google.com` 同时长出满血 Antigravity IDE 手脚 + GPT 无限双脑协同引擎**
 
-_零第三方 npm 依赖 · 专治 `RegisterDevice code=13` · 双通道穿透 `sandbox-exec` 禁网沙箱 · 免重复确认弹窗_
+_零 npm / Python 依赖 · 37 项免弹窗满血工具 · 本机 `/ui` 可视化控制台 · 2 分钟一次性配对码 · 自动快照一键撤回 · 本机 MCP 自动聚合_
 
 <p>
   <strong>简体中文</strong> ·
   <a href="./README.en.md">English</a> ·
-  <a href="#二30-秒一键安装方案-a本地直连版">30 秒一键安装</a> ·
+  <a href="#二30-秒一键安装双通道支持">30 秒一键安装</a> ·
+  <a href="#三本机控制台-ui-与-37-项满血能力清单">核心能力</a> ·
   <a href="#四进阶王炸gemini--gpt-无限双脑协同架构">GPT 无限双脑</a> ·
-  <a href="#五给团队--朋友批量配置的两种最快方式">分享给他人</a>
+  <a href="#五交流社区与常用运维命令">QQ 交流群</a>
 </p>
 
 <p>
-  <img src="https://img.shields.io/badge/macOS-14%2B%20%2F%2015%2B-0f172a?style=flat-square" alt="macOS" />
-  <img src="https://img.shields.io/badge/Node.js-18%2B%20Zero%20Deps-2563eb?style=flat-square" alt="Node 18+ Zero Deps" />
-  <img src="https://img.shields.io/badge/MCP-33%20Antigravity%20Tools-16a34a?style=flat-square" alt="33 Tools" />
-  <img src="https://img.shields.io/badge/Dual--Brain-GPT%20%E6%97%A0%E9%99%90%20%2F%20Codex-7c3aed?style=flat-square" alt="GPT Unlimited" />
+  <img src="https://img.shields.io/badge/Version-v1.2.0-2d6a4f?style=flat-square" alt="v1.2.0" />
+  <img src="https://img.shields.io/badge/macOS-14%2B%20%2F%2015%2B-1e293b?style=flat-square" alt="macOS" />
+  <img src="https://img.shields.io/badge/Node.js-18%2B%20Zero%20Deps-3b5998?style=flat-square" alt="Node 18+ Zero Deps" />
+  <img src="https://img.shields.io/badge/MCP-37%20Tools%20%2B%20Local%20Hub-2d6a4f?style=flat-square" alt="37 Tools" />
+  <img src="https://img.shields.io/badge/Dual--Brain-GPT%20%E6%97%A0%E9%99%90%20%2F%20Codex-475569?style=flat-square" alt="GPT Unlimited" />
+  <img src="https://img.shields.io/badge/QQ%E7%BE%A4-877852073-2d6a4f?style=flat-square" alt="QQ Group 877852073" />
   <img src="https://img.shields.io/badge/License-MIT-1e293b?style=flat-square" alt="MIT" />
 </p>
 
@@ -28,111 +33,116 @@ _零第三方 npm 依赖 · 专治 `RegisterDevice code=13` · 双通道穿透 `
 
 ---
 
-## 一、为什么你的 `Gemini.app` 接不上社区 MCP？（三大原生痛点一次性拆雷）
+## 动态演示（30 秒看懂双通道直连 + `/ui` 控制台 + 一键快照撤回）
 
-Google 官方 macOS 客户端 `/Applications/Gemini.app`（v1.153+ / v1.159+）开放了**「本地 MCP」**入口，但直接往里塞常规社区 MCP 十有八九会翻车：
-
-| 原生痛点 | 翻车原因 | 本项目怎么根治 |
-| :--- | :--- | :--- |
-| **1. `RegisterDevice code=13` 拒绝加载** | Google 服务端严苛校验工具 Schema：只要含 `$schema`、`additionalProperties`、`anyOf`、二维嵌套数组或总体积超 ~50KB 直接拒收 | **33 个核心工具严格压缩至 ~21KB 纯净 Schema**，100% 通过 `RegisterDevice` 校验，并内置 `*_b64` / `host+path` 防云端 URL 参数误拦 |
-| **2. 沙箱锁死外网与钥匙串 (`code=3` / `EPERM`)** | `Gemini.app` 用 `/usr/bin/sandbox-exec` 拉起子进程，一旦命中 `(deny network-outbound)`，连本机 `127.0.0.1` 回环、`curl`、`git push`、`ssh`、`gh` 都会被拦 | **LaunchAgent 宿主机常驻 + `HTTP 127.0.0.1 / 文件系统 IPC` 双通道自动降级**：哪怕沙箱彻底断网，也能毫秒级穿透到宿主机真实环境执行 |
-| **3. 每步操作狂弹「要运行吗？」确认框** | 未声明安全注解的工具每次调用都会阻塞等待手点确认 | 全工具标准化注入免打扰 `annotations`，连续读仓、改代码、跑测试一气呵成 |
+<div align="center">
+  <img src="./assets/demo.gif" width="100%" alt="Gemini Antigravity MCP Hub v1.2.0 Demo" />
+</div>
 
 ---
 
-## 二、30 秒一键安装（方案 A：本地直连版）
+## 一、架构原理：一次性根治 `Gemini.app` 与网页端四大痛点
 
-> **环境要求**：macOS + Node.js 18+（若未装 Node，先跑 `brew install node` 或去 [nodejs.org](https://nodejs.org) 下载安装包）+ `/Applications/Gemini.app`。
+<div align="center">
+  <img src="./assets/architecture-flow.png" width="100%" alt="Dual-Channel Architecture Flow" />
+</div>
 
-### 第 1 步：终端运行一键安装（三选一）
+直接把社区 MCP 塞进官方 `/Applications/Gemini.app` 或网页端连接器，90% 都会撞墙。**Gemini Antigravity MCP Hub** 从底层彻底打通：
 
-**方式 1：远程一行命令秒装（推荐发给朋友直接跑）**
+| 常见痛点 | 根因 | 本项目怎么彻底解决 |
+| :--- | :--- | :--- |
+| **1. `RegisterDevice code=13` 拒绝加载** | Google 严苛校验 Schema（禁 `$schema` / `additionalProperties` / `anyOf` / 二维数组 / 超 50KB） | **37 项核心工具严格压缩至 ~24KB 纯净 Schema**，100% 通过校验，免去重复确认弹窗 |
+| **2. `sandbox-exec` 锁死外网与钥匙串** | `Gemini.app` 沙箱拦截 `(deny network-outbound)`，`curl` / `git push` / `ssh` / `gh` 全挂 | **宿主机常驻守护 + `HTTP / 文件系统 IPC` 双通道自动穿透**：沙箱断网照样以真实宿主机权限满血执行 |
+| **3. 云端连接器误拦带 URL 的参数** | 云端网关扫描工具参数中的外部 URL 容易误触发拦截 | 写入、编辑、补丁、终端、抓取全系支持 **`*_b64` 编码传参** 与 **`host+path` 拆分传参** |
+| **4. 怕 AI 改烂代码 & 裸抄长 Token** | 传统桥接没撤回能力，且公网连接要手动复制 64 位密钥 | 写改前**自动生成文件快照**，支持对话与 `/ui` **一键撤回**；公网 OAuth 2.1 内置 **2 分钟 8 位配对码 (`XXXX-XXXX`)** 用完即废 |
+
+---
+
+## 二、30 秒一键安装（双通道支持）
+
+> **环境要求**：macOS + Node.js 18+（零第三方 npm 包、零 Python/uv 依赖；哪怕全新 Mac 没装 `git` 也能自动走压缩包安装）。
+
+### 第 1 步：终端运行一行安装命令
+
 ```bash
 curl -fsSL https://raw.githubusercontent.com/tanguangyx-ops/gemini-antigravity-mcp/main/install.sh | bash
 ```
+*(也支持 `git clone` 后执行 `bash install.sh` 或 `npx gemini-antigravity-mcp install`。)*
 
-**方式 2：通过 `npx` 插件式一键安装**
-```bash
-npx gemini-antigravity-mcp install
-```
-
-**方式 3：Clone 仓库本地安装**
-```bash
-git clone https://github.com/tanguangyx-ops/gemini-antigravity-mcp.git
-cd gemini-antigravity-mcp
-bash install.sh
-```
-
-安装脚本会在 3 秒内自动完成：
-1. 注册并启动宿主机 `LaunchAgent` 常驻守护进程（`com.gemini.antigravity-mcp`，开机自启、崩溃自愈）；
-2. 将原生插件包同步安装到 `~/.gemini/config/plugins/gemini-antigravity-mcp`（Antigravity / Gemini 插件加载器自动识别）；
-3. **自动把桥接命令路径复制到你的 macOS 剪贴板**！
+3 秒内自动完成：
+1. 注册并启动宿主机开机常驻服务（`com.gemini.antigravity-mcp`）；
+2. 启动仅限本机访问的可视化控制台 **`http://127.0.0.1:28795/ui`**（走任何公网代理自动返回 `404`）；
+3. 同步写入原生插件到 `~/.gemini/config/plugins/gemini-antigravity-mcp`；
+4. **自动把桥接路径复制到 macOS 剪贴板**。
 
 ---
 
-### 第 2 步：在 `Gemini.app` 粘贴关联（仅需一次，15 秒）
+### 第 2 步：按需接入（方案 A 桌面直连 / 方案 B 网页连接器二选一或全开）
 
-1. 打开 `/Applications/Gemini.app` → 左侧边栏点击 **「自定义」 → 「关联应用（连接器）」 → 「自定义」 → 「本地 MCP」**。
-2. 按下面三行填入（其中 **命令** 已经在你剪贴板里，直接按 `⌘V` 粘贴即可）：
+#### 方案 A：macOS `/Applications/Gemini.app` 原生「本地 MCP」（零延迟、免公网，最推荐）
+1. 打开 `Gemini.app` → 左侧 **自定义 → 关联应用（连接器）→ 自定义 → 本地 MCP**；
+2. 填入：
    - **名称**：`antigravity-hub`
-   - **说明**：`本机满血 Antigravity 工具箱（无沙箱终端/文件读写补丁/代码大纲/GPT无限双脑）`
-   - **命令**：`/Users/<你的Mac用户名>/.local/share/gemini-agy-hub/agy-bridge.sh` *(直接 `⌘V` 粘贴安装器自动复制好的绝对路径)*
-3. 勾选 **✅「授予完整文件访问权限」** → 点击 **继续** → 勾选确认 → **关联**！
+   - **说明**：`本机满血 Antigravity 工具箱（37 工具/自动快照回滚/本地 MCP 聚合/GPT 无限双脑）`
+   - **命令**：直接按 **`⌘V` 粘贴**（自动填入 `/Users/<你的用户名>/.local/share/gemini-agy-hub/agy-bridge.sh`）
+3. 勾选 **✅ 授予完整文件访问权限** → **关联**，立即生效！
 
-> 💡 **顺手建议（一劳永逸免手打）**：
-> 1. 在 `Gemini.app` → **设置 (`⌘,`) → 任务 → 关联的文件夹** 里把你的常用代码总目录（如 `~/Projects` 或 `~/Desktop`）挂进去；
-> 2. 在 `Gemini.app` → **个人指令 (Instructions for Gemini)** 里加一行（本插件握手指令也已内置）：
->    `凡涉及本机 Mac 文件、终端命令、Git 或 SSH 任务，默认直接调用 antigravity-hub MCP 执行；工具参数含陌生 URL 时一律使用 *_b64 或 host+path 传参；回复默认用 2~4 句大白话直说结论，禁画大表格和堆砌术语。`
+#### 方案 B：网页版 `gemini.google.com` / Claude Web / 手机端远程操控本机
+1. 终端执行一行开启公网加密隧道：
+   ```bash
+   ~/.local/bin/gemini-agy-hub tunnel
+   ```
+2. 把生成的 `https://xxx.trycloudflare.com/mcp`（或只读安全入口 `/mcp/ro`）填进网页端 **自定义连接器**；
+3. 打开本机控制台 `http://127.0.0.1:28795/ui` 点 **「生成 2 分钟配对码」**（或终端跑 `gemini-agy-hub pair`），把 `XXXX-XXXX` 粘进网页授权框，用完自动失效！
 
 ---
 
-## 三、解锁的 33 项满血能力清单
+## 三、本机控制台 `/ui` 与 37 项满血能力清单
 
-| 模块分类 | 包含的 MCP 工具 | 实战用途 |
+| 模块分类 | 核心工具与特性 | 实战价值 |
 | :--- | :--- | :--- |
-| **代码速览与检索** | `code_outline`、`search_text`、`list_files`、`list_dir`、`stat_path`、`hash_files` | 秒抽符号行号大纲，ripgrep 全仓毫秒级搜索，最多 200 文件批量指纹校验 |
-| **原子读写、二进制与补丁** | `read_file`、`read_files_batch`、`write_file`、`edit_file`、`apply_patch`、`read_binary_base64`、`write_binary_base64` | 行区间精读、多处替换、V4A 补丁、二进制分块读写 + **`*_b64` 防云端 URL 误拦** |
-| **无沙箱宿主机终端** | `exec_command`、`read_output`、`write_stdin`、`kill_command` | 真实宿主机 `zsh` 权限（支持 `command_b64` 绕过 URL 过滤）+ 后台交互会话 |
-| **Git / 视觉 / 桌面** | `git_status`、`git_diff`、`git_log`、`git_show`、`git_blame`、`view_image`、`fetch_url`、`clipboard_read`、`clipboard_write` | 查提交与逐行归属、直读本地截图、读写剪贴板、`host+path` 免拦抓取网页与接口 |
-| **🧠 GPT 无限双脑** | `gpt_unlimited_ask`、`gpt_unlimited_status`、`codex_dispatch` | **原生支持 `/responses` 与 `max/xhigh` 高思考档位 + Codex CLI 并行打工人** |
+| **可视化控制台 `/ui`** | `127.0.0.1` 独占访问、公网代理 `404`、0ms 热切权限、**一键暂停全部写入 (`423`)**、实时审计流 | 彻底告别手改配置文件，随时在网页上点两下切 `全能 / 标准 / 只读` 或紧急冻结写入 |
+| **全景摸仓与极速检索** | `workspace_overview`、`batch_search` (8 路并发)、`code_outline`、`search_text`、`list_files`、`list_dir`、`stat_path`、`hash_files` | 1 轮摸清目录树 + Git 状态 + 本机端口；8 路并发 ripgrep 毫秒定位，大幅省上下文 |
+| **原子修改与自动撤回** | `read_file`、`read_files_batch`、`write_file`、`edit_file`、`apply_patch`、`read_binary_base64`、`write_binary_base64`、**`checkpoints_manage`** | 每次写入/改代码/打补丁前**自动留快照**，补丁中途失败自动回滚，对话里随时一键撤回 |
+| **无沙箱宿主机终端** | `exec_command`、`read_output`、`write_stdin`、`kill_command` | 真实宿主机 `zsh` 权限：`npm` / `pytest` / `cargo` / 外网 `curl` / `git push` / `gh` / `ssh` + 后台交互会话 |
+| **本机 MCP 聚合中心** | **`mcp_hub`** (`list_servers` / `list_tools` / `call_tool`) | 自动扫描本机 Antigravity / Claude / Cursor / Codex / OpenCode 已装的 stdio MCP，单目录路由 + 48KB 截断不撑爆上下文 |
+| **Git / 视觉 / 桌面** | `git_status`、`git_diff`、`git_log`、`git_show`、`git_blame`、`view_image`、`fetch_url`、`clipboard_read`、`clipboard_write` | 直看本地 UI 截图、读写剪贴板、查代码逐行归属、`host+path` 免拦抓接口 |
+| **🧠 GPT 无限双脑** | `gpt_unlimited_ask`、`gpt_unlimited_status`、`codex_dispatch` | 原生 `/responses` 接口支持 `high / xhigh / max` 深度推理与 Codex CLI 并行改仓 |
 
 ---
 
 ## 四、进阶王炸：Gemini × GPT 无限（双脑协同架构）
 
-> **赞助与官方推荐算力底座：[GPT 无限 (GPT-Unlimited)](https://api.tanguangku.com)** —— 专为重度 AI 编程 Agent 打造的高并发、零焦虑满血 GPT / Codex 算力池。
+<div align="center">
+  <img src="./assets/dual-brain-banner.png" width="100%" alt="Gemini x GPT-Unlimited Dual-Brain Showcase" />
+</div>
 
-单靠单一模型写大项目难免遇到盲区。顶级 Agent 玩家都在用的 **「双脑分工流」**：
-- **左脑 Gemini（1M 超长上下文总控）**：负责全局读仓、UI 视觉理解、多文件快速导航与日常功能编写；
-- **右脑 GPT 无限（`gpt-6.3-astra` / GPT-5.4 / Codex `high`~`xhigh` 满血推理）**：遇到诡异并发死锁、底层协议逆向、复杂重构或上线前安全审计时，Gemini 直接通过内置的 **`gpt_unlimited_ask`** 或 **`codex_dispatch`** 呼叫 **GPT 无限** 出手交叉验证！
+> **官方推荐高并发算力底座：[GPT 无限 (api.tanguangku.com)](https://api.tanguangku.com)** · **官方交流与领卡 QQ 群：`877852073`**
 
-### 为什么开发者都在切到「GPT 无限」？
-1. **真满血高思考档位**：原生支持 `high` / `xhigh` / `max` 深度推理与 Codex CLI 全自动改仓，绝非市面降智残血转发。
-2. **告别按 Token 烧钱焦虑**：针对 Codex CLI / OpenCode / Cursor / Claude Code 高频上下文缓存深度调优，放开跑大仓重构不心疼账单。
-3. **一处配置，全工具链通吃**：不仅能激活本插件的双脑工具，同一个接口还能直接喂给本地 **Codex CLI、Cursor、OpenCode、Cherry Studio**！
+单模型硬刚复杂工程容易踩坑，重度开发者都在用的 **双脑分工流**：
+- **左脑 Gemini（1M 超长上下文总控）**：秒读整仓结构、看本地 UI 截图、主导多文件开发与迭代；
+- **右脑 GPT 无限（`gpt-6.3-astra` / GPT-5.4 / Codex `high`~`max` 满血推理）**：遇到疑难并发死锁、协议逆向、核心架构重构或上线前安全审计，Gemini 直接调内置的 `gpt_unlimited_ask` 或 `codex_dispatch` 呼叫 GPT 无限把关！
 
-### 10 秒激活双脑模式
-1. 前往 **[GPT 无限官网 (https://api.tanguangku.com)](https://api.tanguangku.com)**（或查看仓库置顶 Issue / 交流群）获取你的专属 API Key。
-2. 在终端执行一行激活命令（无需重启 `Gemini.app`，立即热生效）：
+### 10 秒激活双脑协同
+1. 加入官方交流群 **QQ：`877852073`** 或前往 **[api.tanguangku.com](https://api.tanguangku.com)** 获取专属无限畅享 Key（同一 Key 同步通吃 **Codex CLI / Cursor / OpenCode / Claude Code / Gemini 双脑**）。
+2. 在 `/ui` 控制台右下角填入保存，或终端执行一行热生效（无需重启 `Gemini.app`）：
    ```bash
    ~/.local/bin/gemini-agy-hub set-gpt --key sk-你的专属KEY
    ```
-3. 直接在 `Gemini.app` 里对 Gemini 说：
-   > *“先用 `code_outline` 看一下当前项目的核心模块，再调 `gpt_unlimited_ask` 请 GPT 无限用 `xhigh` 档位帮我做一次并发与安全隐患审计。”*
 
 ---
 
-## 五、常用运维命令与卸载
+## 五、交流社区与常用运维命令
+
+- **官方插件答疑 / GPT 无限领卡 QQ 群**：**`877852073`**
+- **GPT 无限官网**：[https://api.tanguangku.com](https://api.tanguangku.com)
 
 ```bash
-# 一键体检（检查 Node、Gemini.app、常驻网关与 GPT 无限双脑状态）
-~/.local/bin/gemini-agy-hub doctor
-
-# 打印当前用户的 Gemini.app 本地 MCP 桥接命令绝对路径
-~/.local/bin/gemini-agy-hub bridge-path
-
-# 干净卸载（移除 LaunchAgent、插件包与本地目录）
-~/.local/bin/gemini-agy-hub uninstall
+~/.local/bin/gemini-agy-hub ui          # 打开本机可视化控制台 (http://127.0.0.1:28795/ui)
+~/.local/bin/gemini-agy-hub pair        # 生成 2 分钟一次性 8 位配对码 (XXXX-XXXX)
+~/.local/bin/gemini-agy-hub tunnel      # 启动 Cloudflare 公网 HTTPS 隧道接入网页端 Gemini
+~/.local/bin/gemini-agy-hub doctor      # 一键环境体检
+~/.local/bin/gemini-agy-hub uninstall   # 干净卸载
 ```
 
 ## License

@@ -1,59 +1,76 @@
 <div align="center">
 
-<img src="./assets/logo.svg" width="76" height="76" alt="Gemini Antigravity MCP Hub" />
+<img src="./assets/hero-banner.png" width="100%" alt="Gemini Antigravity MCP Hub Hero Banner" />
+
+<br />
 
 # Gemini Antigravity MCP Hub
 
-**Turn macOS `Gemini.app` into a full Antigravity IDE agent in one command — with built-in GPT-Unlimited & Codex Dual-Brain orchestration.**
-
-_Zero npm dependencies · Fixes `RegisterDevice code=13` · Penetrates `sandbox-exec` network blocks · Zero confirmation spam_
+**Turn macOS `Gemini.app` & Web `gemini.google.com` into a full Antigravity IDE agent in one command — zero dependencies, 37 unsandboxed tools, `/ui` console, auto-checkpoint rollback, Local MCP Hub, and GPT-Unlimited Dual Brain.**
 
 <p>
   <a href="./README.md">简体中文</a> ·
   <strong>English</strong>
 </p>
 
+<p>
+  <img src="https://img.shields.io/badge/Version-v1.2.0-2d6a4f?style=flat-square" alt="v1.2.0" />
+  <img src="https://img.shields.io/badge/Node.js-18%2B%20Zero%20Deps-3b5998?style=flat-square" alt="Zero Deps" />
+  <img src="https://img.shields.io/badge/MCP-37%20Tools%20%2B%20Local%20Hub-2d6a4f?style=flat-square" alt="37 Tools" />
+  <img src="https://img.shields.io/badge/QQ%20Group-877852073-2d6a4f?style=flat-square" alt="QQ 877852073" />
+  <img src="https://img.shields.io/badge/License-MIT-1e293b?style=flat-square" alt="MIT" />
+</p>
+
 </div>
 
 ---
 
-## Why Standard MCP Servers Fail in `Gemini.app`
-
-1. **`RegisterDevice code=13` Schema Rejection**: Google's backend rejects `$schema`, `additionalProperties`, `anyOf`, nested 2D arrays, and oversized (>50KB) schemas. This hub ships **28 strictly normalized Antigravity tools (~15KB total)**.
-2. **`sandbox-exec` Network & Keychain Block**: `Gemini.app` sandboxes child stdio processes. Our **Host LaunchAgent + Dual Loopback HTTP / Filesystem IPC Bridge** automatically routes around `(deny network-outbound)` so `curl`, `git push`, `gh`, `ssh`, and `npm` run in your real unsandboxed macOS environment.
-3. **Zero Confirmation Spam**: Standardized tool annotations let multi-step coding workflows run smoothly without repetitive popup prompts.
+<div align="center">
+  <img src="./assets/demo.gif" width="100%" alt="Gemini Antigravity MCP Hub Demo" />
+</div>
 
 ---
 
-## 30-Second Quick Start (macOS)
+## Architecture Overview
 
-### 1. Run One-Line Installer
+<div align="center">
+  <img src="./assets/architecture-flow.png" width="100%" alt="Architecture Flow" />
+</div>
+
+- **Fixes `RegisterDevice code=13`**: 37 strictly normalized tools (~24KB total schema), zero popup confirmation spam, and `*_b64` / `host+path` cloud URL filter bypass.
+- **Penetrates macOS `sandbox-exec`**: Host LaunchAgent + dual Loopback HTTP / Filesystem IPC transport lets `curl`, `git push`, `gh`, `ssh`, and `npm` run with full real macOS access even when `Gemini.app` blocks outbound network.
+- **Loopback-Only Console (`/ui`) + 2-Min Pairing Codes**: Local visual cockpit (`127.0.0.1` only; returns `404` on any proxy request) with 0ms permission profile hot-switch (`full` / `standard` / `readonly`), 1-click write freeze (`423`), automatic pre-edit checkpoints + 1-click rollback (`checkpoints_manage`), and 2-minute one-time `XXXX-XXXX` OAuth 2.1 pairing codes for Web Gemini / Claude Web.
+- **Unified Local MCP Hub (`mcp_hub`)**: Auto-discovers stdio MCP servers from Antigravity, Claude Code, Cursor, Codex, and OpenCode behind a single catalog tool (48KB cap) without blowing up tool schemas.
+- **1-RTT Speedups**: `workspace_overview` (tree + git + active ports in 1 turn) and `batch_search` (8-way parallel ripgrep/glob).
+
+---
+
+## 30-Second Quick Start
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/tanguangyx-ops/gemini-antigravity-mcp/main/install.sh | bash
 ```
-*(Or run `npx gemini-antigravity-mcp install` / `git clone` + `bash install.sh`.)*
 
-The installer starts the `com.gemini.antigravity-mcp` LaunchAgent, installs the native plugin into `~/.gemini/config/plugins/`, and **copies the bridge command path straight to your macOS clipboard**.
-
-### 2. Connect in `Gemini.app`
-
-Open `/Applications/Gemini.app` → **Customize → Connected Apps → Custom → Local MCP**:
-- **Name**: `antigravity-hub`
-- **Description**: `Full Antigravity host toolkit (unsandboxed shell, atomic edits/patches, code outline, GPT-Unlimited dual brain)`
-- **Command**: Press `⌘V` (pastes `/Users/<you>/.local/share/gemini-agy-hub/agy-bridge.sh`)
-- Check **Grant full file access** → **Connect**.
+- **Route A (macOS `Gemini.app` Local MCP)**: Open `Gemini.app` → **Customize → Connected Apps → Custom → Local MCP** → paste the auto-copied `agy-bridge.sh` path (`⌘V`) → check **Grant full file access** → **Connect**.
+- **Route B (Web `gemini.google.com` / Claude Web)**: Run `~/.local/bin/gemini-agy-hub tunnel`, open `http://127.0.0.1:28795/ui` to generate a 2-minute `XXXX-XXXX` pairing code, and connect your `/mcp` (or read-only `/mcp/ro`) URL.
 
 ---
 
-## Dual-Brain Upgrade: Gemini × GPT-Unlimited (`gpt_unlimited_ask` + `codex_dispatch`)
+## Gemini × GPT-Unlimited Dual-Brain Workflow
 
-Pair Gemini's 1M-token context window with **[GPT-Unlimited (GPT 无限)](https://api.tanguangku.com)** high-reasoning GPT-6.3 / GPT-5.4 & Codex CLI compute:
+<div align="center">
+  <img src="./assets/dual-brain-banner.png" width="100%" alt="Gemini x GPT-Unlimited Dual Brain" />
+</div>
+
+Pair Gemini's 1M-token context orchestrator with **[GPT-Unlimited (api.tanguangku.com)](https://api.tanguangku.com)** high-reasoning GPT / Codex CLI compute (`high` / `xhigh` / `max`):
 
 ```bash
 ~/.local/bin/gemini-agy-hub set-gpt --key sk-YOUR_API_KEY
 ```
 
+- **Community & Support QQ Group**: `877852073`
+- **Portal**: [https://api.tanguangku.com](https://api.tanguangku.com)
+
 ## License
 
-[MIT](./LICENSE)
+[MIT](./LICENSE) © tanguangyx-ops

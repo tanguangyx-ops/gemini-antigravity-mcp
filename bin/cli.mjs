@@ -229,27 +229,31 @@ async function cmdInstall(flags) {
     }
 
     console.log('\n============================================================');
-    console.log(' ✅ Gemini Antigravity MCP Hub 安装完成！');
+    console.log(' ✅ Gemini Antigravity MCP Hub v1.2.0 安装完成！');
     console.log('============================================================');
     if (healthy) {
       console.log(` • 宿主机守护网关已就绪: http://127.0.0.1:${port}/mcp (${healthy.tools} 个免弹窗满血工具)`);
     } else {
       console.log(` • 守护进程已注册（日志: ${path.join(logsDir, 'server.log')}）`);
     }
+    console.log(` • 本机可视化控制台 (/ui): http://127.0.0.1:${port}/ui  (仅限本机访问，公网自动 404)`);
     console.log(' • 原生插件包已同步至: ~/.gemini/config/plugins/gemini-antigravity-mcp');
-    console.log('\n📋 现在打开 /Applications/Gemini.app → 左侧「自定义 → 连接器 → 自定义 → 本地 MCP」填入：');
+    console.log('\n📋 【方案 A】打开 /Applications/Gemini.app → 自定义 → 连接器 → 本地 MCP：');
     console.log('------------------------------------------------------------');
     console.log('  名称 : antigravity-hub');
-    console.log('  说明 : 本机满血 Antigravity 工具箱（无沙箱终端/文件读写补丁/代码大纲/GPT无限双脑）');
+    console.log('  说明 : 本机满血 Antigravity 工具箱（37 工具/自动快照回滚/本地 MCP 聚合/GPT 无限双脑）');
     console.log(`  命令 : ${bridgeSh}   (✨ 已自动复制到剪贴板，直接 ⌘V 粘贴！)`);
     console.log('  权限 : ✅ 勾选「授予完整文件访问权限」→ 继续 → 关联');
     console.log('------------------------------------------------------------');
+    console.log('\n🌐 【方案 B】想在网页版 gemini.google.com 或手机端远程操控本机？');
+    console.log('   运行 `~/.local/bin/gemini-agy-hub tunnel` 即可拿到公网 HTTPS，配合 `/ui` 一键生成 2 分钟配对码授权！');
   }
 
   // Print GPT-Unlimited Sponsor / Dual-Brain Card
   console.log(`\n🚀 【双脑算力加持 · ${promo.brandName}】`);
   console.log(`   ${promo.tagline}`);
   console.log(`   🌐 官网 / 获取 Key : ${promo.portalUrl}`);
+  console.log(`   💬 官方交流 QQ 群  : ${promo.qqGroup || '877852073'}`);
   console.log(`   ⚡ 一行激活双脑协同 : ~/.local/bin/gemini-agy-hub set-gpt --key <你的_KEY>\n`);
 }
 
@@ -305,6 +309,52 @@ function cmdUninstall() {
   console.log('✓ 已干净卸载 Gemini Antigravity MCP Hub 与 LaunchAgent。');
 }
 
+async function cmdPair(flags) {
+  const port = Number(flags.port || process.env.GEMINI_AGY_PORT || 28795);
+  const body = JSON.stringify({ readOnly: Boolean(flags['read-only']) });
+  const res = await new Promise((resolve, reject) => {
+    const req = http.request({
+      hostname: '127.0.0.1',
+      port,
+      path: '/ui/api/pair',
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(body) },
+      timeout: 3000,
+    }, (r) => {
+      let raw = '';
+      r.on('data', (c) => { raw += c.toString('utf8'); });
+      r.on('end', () => resolve(JSON.parse(raw)));
+    });
+    req.on('error', reject);
+    req.write(body);
+    req.end();
+  });
+  if (process.platform === 'darwin') {
+    spawnSync('/usr/bin/pbcopy', [], { input: res.code, encoding: 'utf8' });
+  }
+  console.log(`🔑 2 分钟一次性配对码: ${res.code}${res.readOnly ? ' (只读模式)' : ''} (已复制到剪贴板，用完自动失效)`);
+}
+
+function cmdUi(flags) {
+  const port = Number(flags.port || process.env.GEMINI_AGY_PORT || 28795);
+  const url = `http://127.0.0.1:${port}/ui`;
+  console.log(`🖥️  打开本机控制台: ${url}`);
+  if (process.platform === 'darwin') spawnSync('/usr/bin/open', [url], { stdio: 'ignore' });
+}
+
+function cmdTunnel(flags) {
+  const port = Number(flags.port || process.env.GEMINI_AGY_PORT || 28795);
+  const cf = ['/opt/homebrew/bin/cloudflared', '/usr/local/bin/cloudflared', path.join(HOME, '.local/bin/cloudflared')].find((p) => fs.existsSync(p));
+  if (!cf) {
+    console.error('❌ 未检测到 cloudflared。请先安装: brew install cloudflared');
+    process.exit(1);
+  }
+  console.log(`🌐 正在为 http://127.0.0.1:${port} 启动 Cloudflare HTTPS 隧道（Ctrl+C 退出）...`);
+  console.log(`   授权时在网页填入 2 分钟配对码（运行 gemini-agy-hub pair 或在 http://127.0.0.1:${port}/ui 一键生成）。\n`);
+  const r = spawnSync(cf, ['tunnel', '--no-autoupdate', '--url', `http://127.0.0.1:${port}`], { stdio: 'inherit' });
+  process.exit(r.status ?? 0);
+}
+
 const { cmd, flags } = parseFlags(process.argv.slice(2));
 if (cmd === 'install') {
   await cmdInstall(flags);
@@ -315,6 +365,12 @@ if (cmd === 'install') {
   }
   const saved = saveGptConfig({ key: flags.key, url: flags.url, model: flags.model });
   console.log(`✅ 已激活 GPT 无限双脑配置: ${saved.apiBaseUrl} (默认模型: ${saved.model})`);
+} else if (cmd === 'ui') {
+  cmdUi(flags);
+} else if (cmd === 'pair') {
+  await cmdPair(flags);
+} else if (cmd === 'tunnel') {
+  cmdTunnel(flags);
 } else if (cmd === 'doctor') {
   await cmdDoctor(flags);
 } else if (cmd === 'bridge-path') {
@@ -322,5 +378,5 @@ if (cmd === 'install') {
 } else if (cmd === 'uninstall') {
   cmdUninstall();
 } else {
-  console.log('可用命令: install | set-gpt | doctor | bridge-path | uninstall');
+  console.log('可用命令: install | ui | pair | tunnel | set-gpt | doctor | bridge-path | uninstall');
 }

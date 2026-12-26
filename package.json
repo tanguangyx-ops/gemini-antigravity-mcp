@@ -1,11 +1,14 @@
 {
   "name": "gemini-antigravity-mcp",
-  "version": "1.1.0",
-  "description": "Turn macOS Gemini.app into a full Antigravity IDE agent (unsandboxed terminal, atomic edits/patches, AST outline, clipboard, OAuth tunnel) + GPT-Unlimited Dual-Brain MCP plugin.",
+  "version": "1.2.0",
+  "description": "Turn macOS Gemini.app & Gemini Web into a full Antigravity IDE agent: 37 unsandboxed MCP tools, /ui local console, 2-min OAuth pairing code, auto-checkpoints rollback, Local MCP Hub aggregator & GPT-Unlimited dual-brain.",
   "type": "module",
   "bin": {
     "gemini-agy-hub": "./bin/cli.mjs",
     "gemini-antigravity-mcp": "./bin/cli.mjs"
+  },
+  "scripts": {
+    "test": "node --test test/hub.test.mjs"
   },
   "files": [
     "assets",
