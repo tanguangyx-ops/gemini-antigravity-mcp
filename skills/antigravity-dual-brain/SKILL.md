@@ -1,14 +1,11 @@
 ---
 name: antigravity-dual-brain
-description: >-
-  Full Antigravity host engineering workflow (code_outline, search_text, atomic edit_file/apply_patch,
-  unsandboxed exec_command) combined with GPT-Unlimited (gpt_unlimited_ask / codex_dispatch) dual-brain
-  code review and parallel execution.
+description: Use Gemini Hub to inspect a local project, edit files, verify tests and optionally request an authorized second review.
 ---
 
-# Antigravity Host Tools + GPT 无限双脑协同流
+# Gemini Hub 项目协作
 
-1. **先看结构再切片精读**：读大文件前优先调用 `code_outline` 与 `search_text` 定位行号，再用 `read_file(start_line, end_line)` 或 `read_files_batch` 读取关键区间。
-2. **原子化改动**：单/多处精确替换用 `edit_file`；跨文件结构化修改用 `apply_patch`（支持 V4A `*** Begin Patch` 与标准 unified diff）。
-3. **无沙箱宿主机验证**：所有测试、构建、联网请求（`curl` / `npm` / `pytest` / `git` / `gh` / `ssh`）统一通过 `exec_command` 在宿主机真实环境闭环验证。
-4. **GPT 无限双脑交叉审计**：遇到高复杂度并发 Bug、核心架构方案重构或安全边界审查时，主动调用 `gpt_unlimited_ask`（或 `codex_dispatch`）征求 GPT 高思考档位的独立第二意见。
+1. 用 workspace_overview 核对项目和 Git 状态，按需阅读相关文件。
+2. 用 edit_file 或 apply_patch 做小范围改动，核对 Git 差异和可用快照。
+3. 在用户指定的目录运行测试。后台命令保留编号，用 read_output 查看退出码和实际通过数。
+4. 用户要求外部复核且允许共享相关内容时，再用已配置的 gpt_unlimited_ask 或 codex_dispatch。只发送必要的项目片段。

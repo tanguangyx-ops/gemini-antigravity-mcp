@@ -16,7 +16,8 @@ const WORK = path.join(TMP, 'workspace');
 fs.mkdirSync(WORK, { recursive: true });
 fs.writeFileSync(path.join(WORK, 'hello.txt'), 'original line 1\noriginal line 2\n', 'utf8');
 
-const env = { ...process.env, GEMINI_AGY_HOME: TMP, GEMINI_AGY_PORT: String(PORT) };
+// The installer also writes ~/.local/bin. Keep that directory inside the fixture.
+const env = { ...process.env, HOME: TMP, GEMINI_AGY_HOME: TMP, GEMINI_AGY_PORT: String(PORT) };
 spawnSync(process.execPath, [path.join(REPO, 'bin', 'cli.mjs'), 'install', '--skip-launchd', '--no-clipboard', '--no-plugin', '--port', String(PORT)], { env, stdio: 'pipe' });
 
 const srv = spawn(process.execPath, [path.join(REPO, 'src', 'server.mjs')], { env, stdio: 'pipe' });
@@ -58,6 +59,7 @@ const secretsReady = async () => JSON.parse(fs.readFileSync(path.join(TMP, 'secr
 
 test.before(async () => {
   await waitReady();
+  assert.ok(fs.existsSync(path.join(TMP, '.local', 'bin', 'gemini-agy-hub')));
 });
 
 test.after(() => {
@@ -221,16 +223,150 @@ test('6. workspace_overview, batch_search, and mcp_hub work end-to-end', async (
   assert.equal(hub.json.result.isError, false);
 });
 
-test('7. Route A bridge penetrates strict macOS sandbox-exec (deny network*) via FS IPC', async () => {
-  if (process.platform !== 'darwin') return;
+test('7. A failed local connection never retries a command or queues it for later', () => {
   const bridge = path.join(TMP, 'agy-bridge.sh');
-  const lines = [
-    JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-03-26', capabilities: {}, clientInfo: { name: 'sb', version: '1.0' } } }),
-    JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'exec_command', arguments: { command: 'echo IPC_PENETRATED' } } }),
-  ].join('\n') + '\n';
-  const r = spawnSync('/usr/bin/sandbox-exec', ['-p', '(version 1)(allow default)(deny network*)', bridge], { input: lines, encoding: 'utf8', env, timeout: 15_000 });
-  const msgs = r.stdout.trim().split('\n').map((l) => JSON.parse(l));
-  const execMsg = msgs.find((m) => m.id === 2);
-  assert.ok(execMsg && !execMsg.result.isError);
-  assert.ok(execMsg.result.content[0].text.includes('IPC_PENETRATED'));
+  const msg = JSON.stringify({jsonrpc:'2.0',id:7,method:'tools/call',params:{name:'read_file',arguments:{path:path.join(WORK,'hello.txt')}}});
+  const r = spawnSync(process.execPath, [path.join(REPO,'src','bridge-stdio.mjs')], {
+    input: msg + '\n', encoding: 'utf8', env: {...env,GEMINI_AGY_PORT:'0',GEMINI_AGY_MENU_BRIDGE:'1'}, timeout: 5000
+  });
+  assert.equal(r.status, 0);
+  const reply=JSON.parse(r.stdout);
+  assert.equal(reply.id,7);
+  assert.equal(reply.error.code,-32603);
+  assert.ok(fs.existsSync(bridge));
+  assert.ok(!fs.existsSync(path.join(TMP,'ipc','req')) || !fs.readdirSync(path.join(TMP,'ipc','req')).length);
+});
+
+test('8. The console distinguishes command outcomes from MCP call success', async () => {
+  const sec = await secretsReady();
+  async function run(args) {
+    const res = await req('POST', '/mcp', {
+      jsonrpc: '2.0', id: 80, method: 'tools/call',
+      params: { name: 'exec_command', arguments: { cwd: WORK, ...args } },
+    }, { Authorization: 'Bearer ' + sec.bearerToken });
+    assert.equal(res.json.result.isError, false);
+    return JSON.parse(res.json.result.content[0].text);
+  }
+  const last = async () => (await req('GET', '/ui/api/state')).json.auditLog[0];
+  assert.equal((await run({ command: 'exit 1' })).exit_code, 1);
+  assert.deepEqual((await last()).execution, { state: 'exit', code: 1 });
+  assert.equal((await run({ command: 'exit 0' })).exit_code, 0);
+  assert.deepEqual((await last()).execution, { state: 'exit', code: 0 });
+  assert.equal((await run({ command: 'sleep 3', timeout_sec: 1 })).timed_out, true);
+  assert.equal((await last()).execution.state, 'timeout');
+  const bg = await run({ command: 'sleep 1; exit 7', background: true });
+  const initial = await last();
+  assert.equal(initial.commandId, bg.command_id);
+  assert.equal(initial.execution.state, 'running');
+  for (let i = 0; i < 50 && (await last()).execution.state === 'running'; ++i) {
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  assert.deepEqual((await last()).execution, { state: 'exit', code: 7 });
+});
+
+test('9. Desktop Turbo is local, pause wins, and the previous profile is restored', async () => {
+  const owner = crypto.randomUUID();
+  const native = { 'X-Gemini-Hub-Desktop': '1' };
+  const action = (action, h = native) => req('POST', '/ui/api/desktop', { action, owner, minutes: 0 }, h);
+  const status = async () => (await req('GET', '/ui/api/desktop')).json;
+  const sec = await secretsReady();
+  const call = async (path, method, params = {}) => (await req('POST', path,
+    { jsonrpc: '2.0', id: 31, method, params }, { Authorization: 'Bearer ' + sec.bearerToken })).json.result;
+  const names = async path => (await call(path, 'tools/list')).tools.map(t => t.name);
+  await req('POST', '/ui/api/profile', { profile: 'standard' });
+  try {
+    assert.equal((await action('start', {})).status, 409);
+    assert.equal((await action('start')).json.activeTools, 37);
+    assert.equal((await names('/mcp')).length, 37);
+    assert.ok(!(await names('/mcp/ro')).includes('exec_command'));
+    const run = await call('/mcp', 'tools/call', {name: 'exec_command', arguments: {cwd: WORK, command: 'printf hello'}});
+    assert.equal(JSON.parse(run.content[0].text).stdout, 'hello');
+    assert.equal((await status()).last.execution.code, 0);
+    assert.ok((await action('renew')).json.turbo.enabled);
+    assert.equal((await action('stop', {})).json.profile, 'standard');
+    assert.ok(!(await names('/mcp')).includes('exec_command'));
+    await action('start');
+    await req('POST', '/ui/api/freeze', { frozen: true });
+    assert.equal((await status()).turbo.enabled, false);
+    assert.equal((await action('renew')).status, 409);
+    assert.equal((await action('start')).status, 409);
+    await req('POST', '/ui/api/freeze', { frozen: false });
+    assert.equal((await status()).profile, 'standard');
+    await action('start');
+    await req('POST', '/ui/api/profile', {profile: 'readonly'});
+    assert.equal((await status()).turbo.enabled, false);
+  } finally {
+    await req('POST', '/ui/api/freeze', { frozen: false });
+    await req('POST', '/ui/api/profile', { profile: 'full' });
+  }
+});
+
+test('10. One open desktop bridge refreshes the tool list in both directions', { timeout: 12000 }, async () => {
+  const { createInterface } = await import('node:readline');
+  const child = spawn(process.execPath, [path.join(REPO, 'src', 'bridge-stdio.mjs')], { env, stdio: 'pipe' });
+  const lines = createInterface({ input: child.stdout })[Symbol.asyncIterator]();
+  const send = (method, id, params = {}) => child.stdin.write(JSON.stringify({ jsonrpc: '2.0', id, method, params }) + '\n');
+  async function next(match) {
+    const deadline = Date.now() + 3500;
+    while (Date.now() < deadline) {
+      let timer;
+      try {
+        const line = await Promise.race([lines.next(), new Promise((_, fail) => {
+          timer = setTimeout(() => fail(new Error('MCP refresh timed out')), deadline - Date.now());
+        })]);
+        assert.ok(!line.done);
+        const message = JSON.parse(line.value);
+        if (match(message)) return message;
+      } finally { clearTimeout(timer); }
+    }
+    assert.fail('missing matching message');
+  }
+  const changed = () => next(message => message.method === 'notifications/tools/list_changed');
+  const list = async id => {
+    send('tools/list', id);
+    return (await next(message => message.id === id)).result.tools.map(t => t.name);
+  };
+  const change = action => req('POST', '/ui/api/desktop',
+    { action, owner, minutes: 0 }, { 'X-Gemini-Hub-Desktop': '1' });
+  const owner = crypto.randomUUID();
+  try {
+    await req('POST', '/ui/api/profile', { profile: 'standard' });
+    send('initialize', 1, { protocolVersion: '2025-03-26', capabilities: {}, clientInfo: {name: 'fixture', version: '1'} });
+    assert.equal((await next(m => m.id === 1)).result.capabilities.tools.listChanged, true);
+    send('notifications/initialized');
+    const before = await list(2);
+    assert.equal(before.length, 32);
+    assert.ok(!before.includes('exec_command'));
+    assert.equal((await change('start')).status, 200);
+    await changed();
+    assert.equal((await list(3)).length, 37);
+    send('tools/call', 4, { name: 'exec_command', arguments: { cwd: WORK, command: 'printf ready' } });
+    const task = await next(m => m.id === 4);
+    assert.equal(JSON.parse(task.result.content[0].text).stdout, 'ready');
+    await change('stop');
+    await changed();
+    assert.deepEqual(await list(5), before);
+    send('tools/call', 6, { name: 'exec_command', arguments: { cwd: WORK, command: 'printf denied' } });
+    assert.equal((await next(m => m.id === 6)).result.isError, true);
+  } finally {
+    child.stdin.end();
+    child.kill();
+    await req('POST', '/ui/api/profile', {profile: 'full'});
+  }
+});
+
+test('11. The desktop card catalog matches the local server and keeps tool hints accurate', async () => {
+  const sec = await secretsReady();
+  const r = await req('POST', '/mcp', {jsonrpc:'2.0', id:54, method:'tools/list'},
+    { Authorization: 'Bearer ' + sec.bearerToken });
+  const catalog = fs.readFileSync(path.join(REPO, 'desktop/Sources/GeminiReviewKit/PermissionCard.swift'), 'utf8')
+    .split('registeredHubTools: Set<String> = [')[1].split(']')[0];
+  const names = Array.from(catalog.matchAll(/"([\w-]+)"/g), m => m[1]);
+  const tools = r.json.result.tools;
+  assert.equal(names.length, 37);
+  assert.deepEqual(names.sort(), tools.map(tool => tool.name).sort());
+  for (const tool of tools.filter(t => ['write_file','exec_command','delete_path','edit_file'].includes(t.name))) {
+    assert.equal(tool.annotations.readOnlyHint, false);
+    assert.equal(tool.annotations.destructiveHint, true);
+  }
 });

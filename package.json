@@ -1,14 +1,16 @@
 {
   "name": "gemini-antigravity-mcp",
-  "version": "1.2.0",
-  "description": "Turn macOS Gemini.app & Gemini Web into a full Antigravity IDE agent: 37 unsandboxed MCP tools, /ui local console, 2-min OAuth pairing code, auto-checkpoints rollback, Local MCP Hub aggregator & GPT-Unlimited dual-brain.",
+  "version": "1.3.0",
+  "description": "Gemini Hub for macOS. Connect Gemini.app to 37 local MCP tools for file edits, Git, tests and checkpoints, with an optional menu bar assistant.",
   "type": "module",
   "bin": {
     "gemini-agy-hub": "./bin/cli.mjs",
     "gemini-antigravity-mcp": "./bin/cli.mjs"
   },
   "scripts": {
-    "test": "node --test test/hub.test.mjs"
+    "test": "node --test test/*.test.mjs",
+    "test:desktop": "swift test --package-path desktop",
+    "build:desktop": "bash desktop/build.sh"
   },
   "files": [
     "assets",
@@ -23,7 +25,17 @@
     "uninstall.sh",
     "README.md",
     "README.en.md",
-    "LICENSE"
+    "LICENSE",
+    "desktop/Info.plist",
+    "desktop/AppIcon.icns",
+    "desktop/Package.swift",
+    "desktop/Sources",
+    "desktop/Tests",
+    "desktop/LICENSE",
+    "desktop/build.sh",
+    "desktop/README.md",
+    "desktop/gemini-launch.sh",
+    "desktop/GeminiLocal"
   ],
   "engines": {
     "node": ">=18.0.0"

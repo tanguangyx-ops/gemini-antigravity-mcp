@@ -1,11 +1,5 @@
 #!/usr/bin/env node
-/**
- * Gemini.app Route A Stdio Bridge (Sandbox-Penetrating Dual Transport)
- * - Fast path: Loopback HTTP -> 127.0.0.1:28795/mcp
- * - Sandbox fallback: Filesystem IPC (~/.local/share/gemini-agy-hub/ipc) when macOS sandbox-exec
- *   blocks outbound loopback sockets, ensuring 100% unsandboxed host execution via LaunchAgent.
- */
-
+// Local authenticated HTTP bridge. Send an RPC at most once.
 import http from 'node:http';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -19,14 +13,11 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const HOME = os.homedir();
 const DATA_DIR = process.env.GEMINI_AGY_HOME || path.join(HOME, '.local', 'share', 'gemini-agy-hub');
-const IPC_REQ_DIR = path.join(DATA_DIR, 'ipc', 'req');
-const IPC_RES_DIR = path.join(DATA_DIR, 'ipc', 'res');
 const SECRETS_PATH = path.join(DATA_DIR, 'secrets.json');
 const PORT = Number(process.env.GEMINI_AGY_PORT || 28795);
 
 function ensureSecretsAndDirs() {
-  fs.mkdirSync(IPC_REQ_DIR, { recursive: true });
-  fs.mkdirSync(IPC_RES_DIR, { recursive: true });
+  fs.mkdirSync(DATA_DIR, { recursive: true, mode: 0o700 });
   if (fs.existsSync(SECRETS_PATH)) {
     try { return JSON.parse(fs.readFileSync(SECRETS_PATH, 'utf8')); } catch {}
   }
@@ -42,11 +33,10 @@ function ensureSecretsAndDirs() {
 }
 
 const secrets = ensureSecretsAndDirs();
-let useFsIpc = process.env.GEMINI_AGY_FORCE_IPC === '1';
 let autostartAttempted = false;
 
 function tryAutostartLocalServer() {
-  if (autostartAttempted) return;
+  if (autostartAttempted || process.env.GEMINI_AGY_MENU_BRIDGE === '1') return;
   autostartAttempted = true;
   const srvScript = path.join(__dirname, 'server.mjs');
   if (!fs.existsSync(srvScript)) return;
@@ -93,54 +83,42 @@ function sendHttp(rawJson) {
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-async function sendFsIpc(rawJson) {
-  const fname = `${Date.now()}-${process.pid}-${crypto.randomBytes(6).toString('hex')}.json`;
-  const tmpReq = path.join(IPC_REQ_DIR, `${fname}.tmp`);
-  const reqFile = path.join(IPC_REQ_DIR, fname);
-  const resFile = path.join(IPC_RES_DIR, fname);
-
-  fs.writeFileSync(tmpReq, rawJson, 'utf8');
-  fs.renameSync(tmpReq, reqFile);
-
-  const deadline = Date.now() + 165_000;
-  let wait = 8;
-  while (Date.now() < deadline) {
-    if (fs.existsSync(resFile)) {
-      const raw = fs.readFileSync(resFile, 'utf8');
-      try { fs.unlinkSync(resFile); } catch {}
-      const parsed = JSON.parse(raw);
-      if (!parsed.hasResponse || parsed.response === null) return null;
-      return JSON.stringify(parsed.response);
+// The desktop app can switch profiles while a stdio client's connection stays open.
+let initialized = false;
+let watching = false;
+function sendResult(raw, response) {
+  if (!response) return;
+  if (!watching) {
+    const request = JSON.parse(raw);
+    if (request.method === 'initialize') {
+      const reply = JSON.parse(response);
+      if (reply.result?.capabilities?.tools) {
+        fs.watchFile(path.join(DATA_DIR, 'tools-revision'), { persistent: false, interval: 200 }, () => {
+          if (initialized && !closed) {
+            process.stdout.write('{"jsonrpc":"2.0","method":"notifications/tools/list_changed"}\n');
+          }
+        });
+        watching = true;
+        reply.result.capabilities.tools.listChanged = true;
+        response = JSON.stringify(reply);
+      }
     }
-    await sleep(wait);
-    if (wait < 35) wait += 4;
   }
-  try { fs.unlinkSync(reqFile); } catch {}
-  throw new Error('Filesystem IPC timed out — check LaunchAgent com.gemini.antigravity-mcp');
+  process.stdout.write(response + '\n');
 }
 
 async function forward(line) {
   const trimmed = line.trim();
   if (!trimmed) return;
-  if (!useFsIpc) {
-    try {
-      const out = await sendHttp(trimmed);
-      if (out) process.stdout.write(out + '\n');
-      return;
-    } catch {
-      tryAutostartLocalServer();
-      await sleep(320);
-      try {
-        const retryOut = await sendHttp(trimmed);
-        if (retryOut) process.stdout.write(retryOut + '\n');
-        return;
-      } catch {
-        useFsIpc = true;
-      }
-    }
+  if (watching && !initialized && JSON.parse(trimmed).method === 'notifications/initialized') initialized = true;
+  try {
+    sendResult(trimmed, await sendHttp(trimmed));
+  } catch (err) {
+    if (err.code !== 'ECONNREFUSED' || JSON.parse(trimmed).method !== 'initialize') throw err;
+    tryAutostartLocalServer();
+    await sleep(350);
+    sendResult(trimmed, await sendHttp(trimmed));
   }
-  const out = await sendFsIpc(trimmed);
-  if (out) process.stdout.write(out + '\n');
 }
 
 const rl = readline.createInterface({ input: process.stdin, crlfDelay: Infinity });

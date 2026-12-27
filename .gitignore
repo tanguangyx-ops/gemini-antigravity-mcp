@@ -5,3 +5,5 @@ node_modules/
 secrets.json
 gpt-config.json
 ipc/
+desktop/.build/
+desktop/.swiftpm/

@@ -67,11 +67,13 @@ function parseFlags(argv) {
 
 function copyTree(srcDir, dstDir) {
   fs.mkdirSync(dstDir, { recursive: true });
-  for (const name of ['assets', 'bin', 'src', 'skills', 'rules', 'plugin.json', 'mcp_config.json', 'promo.config.json', 'package.json', 'README.md', 'LICENSE']) {
+  for (const name of ['assets', 'bin', 'src', 'skills', 'rules', 'desktop', 'plugin.json', 'mcp_config.json', 'promo.config.json', 'package.json', 'README.md', 'LICENSE']) {
     const s = path.join(srcDir, name);
     if (!fs.existsSync(s)) continue;
     const d = path.join(dstDir, name);
-    fs.cpSync(s, d, { recursive: true, force: true });
+    if (path.resolve(s) !== path.resolve(d)) fs.cpSync(s, d, {
+      recursive: true, force: true, filter: f => !['.build', '.swiftpm', '.DS_Store'].includes(path.basename(f)),
+    });
   }
 }
 
@@ -112,8 +114,6 @@ async function cmdInstall(flags) {
 
   fs.mkdirSync(runtimeDir, { recursive: true });
   fs.mkdirSync(logsDir, { recursive: true });
-  fs.mkdirSync(path.join(DATA_DIR, 'ipc', 'req'), { recursive: true });
-  fs.mkdirSync(path.join(DATA_DIR, 'ipc', 'res'), { recursive: true });
   fs.mkdirSync(BIN_DIR, { recursive: true });
 
   const secretsPath = path.join(DATA_DIR, 'secrets.json');
@@ -166,8 +166,11 @@ async function cmdInstall(flags) {
   const cliTarget = path.join(runtimeDir, 'bin', 'cli.mjs');
   fs.chmodSync(cliTarget, 0o755);
   const cliLink = path.join(BIN_DIR, 'gemini-agy-hub');
-  try { fs.unlinkSync(cliLink); } catch {}
-  try { fs.symlinkSync(cliTarget, cliLink); } catch {}
+  const prior = fs.lstatSync(cliLink, {throwIfNoEntry: false});
+  if (prior && !prior.isSymbolicLink()) throw new Error('已有同名文件，未覆盖 ' + cliLink);
+  const stagedLink = cliLink + '.' + process.pid;
+  fs.symlinkSync(cliTarget, stagedLink);
+  fs.renameSync(stagedLink, cliLink);
 
   // Install native plugin into Antigravity & Gemini plugin folders (unless --no-plugin)
   if (!flags['no-plugin'] && !flags['skip-launchd']) {
@@ -229,10 +232,10 @@ async function cmdInstall(flags) {
     }
 
     console.log('\n============================================================');
-    console.log(' ✅ Gemini Antigravity MCP Hub v1.2.0 安装完成！');
+    console.log(' ✅ Gemini Antigravity MCP Hub v1.3.0 安装完成！');
     console.log('============================================================');
     if (healthy) {
-      console.log(` • 宿主机守护网关已就绪: http://127.0.0.1:${port}/mcp (${healthy.tools} 个免弹窗满血工具)`);
+      console.log(` • 宿主机守护网关已就绪: http://127.0.0.1:${port}/mcp (${healthy.tools} 个注册工具)`);
     } else {
       console.log(` • 守护进程已注册（日志: ${path.join(logsDir, 'server.log')}）`);
     }
@@ -371,12 +374,27 @@ if (cmd === 'install') {
   await cmdPair(flags);
 } else if (cmd === 'tunnel') {
   cmdTunnel(flags);
+} else if (cmd === 'desktop') {
+  if (process.platform !== 'darwin') throw new Error('桌面助手需要 macOS 13 或更新版本。');
+  const port = Number(flags.port || process.env.GEMINI_AGY_PORT || 28795);
+  if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('无效端口');
+  const bundle = path.join(DATA_DIR, 'Gemini Hub.app');
+  const build = path.join(REPO_ROOT, 'desktop', 'build.sh');
+  if (!fs.existsSync(bundle) || flags.rebuild) {
+    const built = spawnSync('/bin/bash', [build, bundle], { stdio: 'inherit' });
+    if (built.status !== 0) process.exit(1);
+  }
+  if (!flags['build-only']) {
+    const opened = spawnSync('/usr/bin/open', [bundle, '--args', '--port', String(port)], { stdio: 'inherit' });
+    process.exitCode = opened.status ?? 1;
+  }
 } else if (cmd === 'doctor') {
   await cmdDoctor(flags);
 } else if (cmd === 'bridge-path') {
-  console.log(path.join(DATA_DIR, 'agy-bridge.sh'));
+  const local = path.join(HOME, '.local', 'share', 'gemini-hub-1.3', 'agy-bridge.sh');
+  console.log(!flags.gateway && !process.env.GEMINI_AGY_HOME && fs.existsSync(local) ? local : path.join(DATA_DIR, 'agy-bridge.sh'));
 } else if (cmd === 'uninstall') {
   cmdUninstall();
 } else {
-  console.log('可用命令: install | ui | pair | tunnel | set-gpt | doctor | bridge-path | uninstall');
+  console.log('可用命令: install | desktop | ui | pair | tunnel | set-gpt | doctor | bridge-path | uninstall');
 }

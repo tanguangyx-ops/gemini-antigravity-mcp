@@ -1,8 +1,8 @@
 {
   "name": "gemini-antigravity-mcp",
-  "displayName": "Antigravity Hub + GPT 无限双脑",
-  "version": "1.2.0",
-  "description": "Unlock 37 full Antigravity tools, loopback /ui console, auto-checkpoint rollback, Local MCP Hub aggregator, sandbox-free macOS Gemini.app + Web OAuth 2.1 pairing, and GPT-Unlimited dual-brain delegation.",
+  "displayName": "Gemini Hub · Mac 本机 MCP 与菜单栏助手",
+  "version": "1.3.0",
+  "description": "让 Gemini.app 在指定项目里查文件、看 Git 差异、改代码和跑测试。37 项工具支持后台任务、文件快照及回退，菜单栏可暂停写入。",
   "logo": "assets/logo.svg",
   "author": {
     "name": "tanguangyx-ops",
@@ -23,8 +23,8 @@
     "dual-brain"
   ],
   "suggestedPrompts": [
-    "用 workspace_overview 一轮摸清当前仓库结构、Git 状态与端口进程",
-    "先做修改再跑测试，改错了直接用 checkpoints_manage 一键撤回",
-    "调用 gpt_unlimited_ask 请 GPT 无限双脑用 xhigh 档位做深度代码审计"
+    "只读检查当前项目，列出未提交的改动和可运行的测试。",
+    "先保存快照，再修复指定文件，给我看修改前后的差异。",
+    "运行项目测试，等后台任务结束，列出失败用例和退出码。"
   ]
 }

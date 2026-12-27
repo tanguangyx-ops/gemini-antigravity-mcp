@@ -120,6 +120,7 @@ export function renderConsoleHtml({ version, port, bridgePath }) {
       padding: 7px 14px; border-radius: 10px; font-size: 12.5px; font-weight: 550;
       cursor: pointer; transition: all .15s ease; white-space: nowrap;
     }
+    [hidden] { display: none !important; }
     .btn:hover { background: var(--paper-2); border-color: #cfc9bc; }
     .btn.primary { background: var(--ink); border-color: var(--ink); color: #fff; }
     .btn.primary:hover { background: #334155; }
@@ -196,11 +197,19 @@ export function renderConsoleHtml({ version, port, bridgePath }) {
     </div>
 
     <div class="grid">
+      <section class="card span-12" aria-label="macOS 桌面助手">
+        <div class="card-hdr" style="margin:0;flex-wrap:wrap">
+          <h2>macOS 桌面助手　<span id="turbo-mode" role="status" class="pill">正在连接</span></h2>
+          <span id="turbo-detail"></span>
+          <button class="btn danger" id="stop-turbo" hidden onclick="stopTurbo()">关闭 Turbo</button>
+        </div>
+        <p style="margin:12px 0 0;font-size:13px;color:var(--ink-soft)">从菜单栏开启 Turbo 后，本机可写连接可用全部工具。自动确认只跟随绑定的 Gemini 对话。换档或冻结写入会结束 Turbo，已启动的命令继续运行。</p>
+      </section>
       <!-- Dual-Route Connection -->
       <div class="card span-7">
         <div class="card-hdr">
           <h2>双路接入配置（方案 A 桌面直连 + 方案 B 网页连接器）</h2>
-          <span>零 npm 依赖 · 穿透沙箱</span>
+          <span>本机控制台 · 无第三方 npm 依赖</span>
         </div>
         <div style="font-size:12px;color:var(--ink-soft);margin-bottom:6px">方案 A · macOS Gemini.app「本地 MCP」命令（免公网、零延迟）</div>
         <div class="mono-box">
@@ -221,13 +230,13 @@ export function renderConsoleHtml({ version, port, bridgePath }) {
       <!-- Permission Profiles -->
       <div class="card span-5">
         <div class="card-hdr">
-          <h2>权限档位（0ms 热切换）</h2>
+          <h2>本机权限档位</h2>
           <span>无需重启网关</span>
         </div>
         <div class="profiles">
           <button class="profile-opt" id="prof-full" onclick="setProfile('full')">
             <b>全能开发</b>
-            <small>完整 37 工具：读写、补丁、回滚、无沙箱终端、本地 MCP 聚合、双脑</small>
+            <small>完整 37 工具，读写、补丁、回滚、无沙箱终端、本地 MCP 聚合、双脑</small>
           </button>
           <button class="profile-opt" id="prof-standard" onclick="setProfile('standard')">
             <b>标准平衡</b>
@@ -314,12 +323,52 @@ export function renderConsoleHtml({ version, port, bridgePath }) {
     }
     async function api(path, opts = {}) {
       const r = await fetch(path, { headers: { 'Content-Type': 'application/json' }, ...opts });
-      return await r.json();
+      const body = await r.json();
+      if (!r.ok) {
+        showToast(body.error || '操作失败，请检查本机服务');
+        throw new Error('HTTP ' + r.status);
+      }
+      return body;
+    }
+    function auditBadge(a) {
+      if (!a.ok) return ['danger', '调用失败'];
+      const x = a.execution;
+      if (!x) return ['jade', 'OK'];
+      if (x.state === 'running') return ['indigo', '运行中'];
+      if (x.state === 'timeout') return ['danger', '超时'];
+      if (x.state === 'signal') return ['danger', '中断 ' + x.signal];
+      if (x.state === 'exit') return [x.code === 0 ? 'jade' : 'danger', 'EXIT ' + x.code];
+      return ['indigo', '结果待核实'];
+    }
+
+    async function stopTurbo() {
+      await api('/ui/api/desktop', { method: 'POST', body: JSON.stringify({ action: 'stop' }) });
+      await refreshAll();
     }
     let stateCache = {};
+    let refreshID = 0;
     async function refreshAll() {
-      const data = await api('/ui/api/state');
+      const id = ++refreshID;
+      let data;
+      try { data = await api('/ui/api/state'); }
+      catch {
+        if (id === refreshID) {
+          document.getElementById('status-text').textContent = '无法连接';
+          document.getElementById('turbo-mode').textContent = '状态未知';
+        }
+        return;
+      }
+      if (id !== refreshID) return;
+      document.getElementById('status-text').textContent = '网关在线';
       stateCache = data;
+      const mode = document.getElementById('turbo-mode');
+      const active = data.turbo.enabled;
+      mode.textContent = data.writesFrozen ? '写入已冻结' : active ? 'Turbo 已开启' : 'Turbo 已关闭';
+      mode.className = 'pill ' + (data.writesFrozen ? 'danger' : active ? 'jade' : 'indigo');
+      document.getElementById('turbo-detail').textContent = (active
+        ? (data.turbo.remaining == null ? '不限时' : '剩余 ' + data.turbo.remaining + ' 秒') + ' · '
+        : '') + '常规档 ' + data.baseProfile + ' · 后台运行 ' + data.running + ' 项';
+      document.getElementById('stop-turbo').hidden = !active;
       document.getElementById('tool-count-pill').textContent = data.activeTools + ' / ' + data.totalTools + ' 工具可用';
       ['full', 'standard', 'readonly'].forEach((p) => {
         document.getElementById('prof-' + p).classList.toggle('active', data.profile === p);
@@ -328,26 +377,75 @@ export function renderConsoleHtml({ version, port, bridgePath }) {
       fb.classList.toggle('active', data.writesFrozen);
       fb.textContent = data.writesFrozen ? '已冻结写入 (点击恢复)' : '暂停全部写入';
 
+      if (!data.activePairCode) {
+        document.getElementById('pair-code').textContent = '---- ----';
+        document.getElementById('pair-meta').textContent = '生成后两分钟内有效，限用一次';
+      }
       if (data.activePairCode) {
         document.getElementById('pair-code').textContent = data.activePairCode.code;
         document.getElementById('pair-meta').textContent = '剩余有效时间 ' + data.activePairCode.remainingSec + ' 秒（单次授权即焚）';
       }
 
       const cpList = document.getElementById('cp-list');
-      document.getElementById('cp-count').textContent = data.checkpoints.length + ' 份可恢复';
-      cpList.innerHTML = data.checkpoints.length
-        ? data.checkpoints.map((c) => '<div class="row"><div class="row-main"><strong>' + c.tool + ' · ' + (c.files[0]?.path || '') + '</strong><span>' + c.ts.replace('T',' ').slice(0,19) + (c.rolledBack ? ' · 已撤回' : '') + '</span></div>' + (c.rolledBack ? '<span class="pill">已撤回</span>' : '<button class="btn" onclick="rollbackCp(\\'' + c.id + '\\')">一键撤回</button>') + '</div>').join('')
-        : '<div class="row"><div class="row-main"><strong>暂无修改快照</strong><span>AI 每次写/改文件前自动备份，随时一键回滚</span></div></div>';
-
+      document.getElementById('cp-count').textContent = data.checkpoints.filter(c => !c.rolledBack).length + ' 份可恢复';
+      function infoRow(parent, label, detail, action, className, onClick) {
+        const row = document.createElement('div');
+        row.className = 'row';
+        const main = document.createElement('div');
+        main.className = 'row-main';
+        const name = document.createElement('strong');
+        name.textContent = label;
+        const extra = document.createElement('span');
+        extra.textContent = detail;
+        extra.style.overflowWrap = 'anywhere';
+        main.append(name, extra);
+        row.append(main);
+        if (action) {
+          const item = document.createElement(onClick ? 'button' : 'span');
+          item.className = className;
+          item.textContent = action;
+          if (onClick) item.addEventListener('click', onClick);
+          row.append(item);
+        }
+        parent.append(row);
+      }
+      cpList.replaceChildren();
+      if (!data.checkpoints.length) infoRow(cpList, '暂无修改快照', '受支持的文件修改会生成快照');
+      for (const cp of data.checkpoints) {
+        const locked = data.writesFrozen || cp.rolledBack;
+        infoRow(cpList, cp.tool + ' · ' + (cp.files[0]?.path || ''), cp.ts.replace('T',' ').slice(0,19),
+          cp.rolledBack ? '已撤回' : locked ? '已冻结' : '一键撤回',
+          locked ? 'pill' : 'btn', locked ? null : () => rollbackCp(cp.id));
+      }
       const hubList = document.getElementById('hub-list');
-      hubList.innerHTML = data.discoveredMcps.length
-        ? data.discoveredMcps.map((m) => '<div class="row"><div class="row-main"><strong>' + m.name + '</strong><span>来源: ' + m.source + ' · 命令: ' + m.command + '</span></div><span class="pill ' + (m.running ? 'jade' : '') + '">' + (m.running ? '运行中' : '按需唤醒') + '</span></div>').join('')
-        : '<div class="row"><div class="row-main"><strong>暂未发现外部 IDE MCP</strong><span>支持自动发现 Antigravity / Claude / Cursor / Codex / OpenCode</span></div></div>';
+      hubList.replaceChildren();
+      if (!data.discoveredMcps.length) infoRow(hubList, '暂未发现外部 IDE MCP', '支持 Antigravity、Claude、Cursor、Codex 和 OpenCode');
+      for (const m of data.discoveredMcps) {
+        infoRow(hubList, m.name, '来源 ' + m.source + ' · 命令 ' + m.command,
+          m.running ? '运行中' : '按需唤醒', m.running ? 'pill jade' : 'pill');
+      }
 
       const auditList = document.getElementById('audit-list');
-      auditList.innerHTML = data.auditLog.length
-        ? data.auditLog.map((a) => '<div class="row"><div class="row-main"><strong>' + a.tool + ' (' + a.durationMs + 'ms)</strong><span>' + a.ts.slice(11,19) + ' · ' + (a.summary || '') + '</span></div><span class="pill ' + (a.ok ? 'jade' : 'danger') + '">' + (a.ok ? 'OK' : 'ERR') + '</span></div>').join('')
-        : '<div class="row"><div class="row-main"><strong>等待工具调用</strong><span>发起对话后实时展示调用耗时与结果</span></div></div>';
+      auditList.replaceChildren();
+      if (!data.auditLog.length) auditList.textContent = '等待工具调用';
+      for (const a of data.auditLog) {
+        const row = document.createElement('div');
+        row.className = 'row';
+        const main = document.createElement('div');
+        main.className = 'row-main';
+        const title = document.createElement('strong');
+        title.textContent = a.tool + ' (调用 ' + a.durationMs + 'ms)';
+        const detail = document.createElement('span');
+        detail.textContent = a.ts.slice(11,19) + ' UTC · ' + (a.summary || '');
+        detail.style.overflowWrap = 'anywhere';
+        const badge = document.createElement('span');
+        const [tone, label] = auditBadge(a);
+        badge.className = 'pill ' + tone;
+        badge.textContent = label;
+        main.append(title, detail);
+        row.append(main, badge);
+        auditList.append(row);
+      }
 
       document.getElementById('gpt-url').value = data.gpt.apiBaseUrl || '';
       document.getElementById('gpt-model').value = data.gpt.model || '';

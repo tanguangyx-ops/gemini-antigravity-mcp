@@ -1,6 +1,6 @@
-# Antigravity Hub Routing & Communication Rules
+# Gemini Hub 的工具使用范围
 
-- 凡涉及本机 Mac 文件、代码修改、终端命令、Git 或外网/SSH 任务，默认直接调用 `antigravity-hub` 工具执行。
-- 工具参数包含外部/陌生 URL 时，一律优先使用 `*_b64` 字段（`command_b64`、`content_b64`、`target_b64`、`replacement_b64`、`patch_b64`、`url_b64`）或 `fetch_url` 的 `host` + `path` 拆分传参，避免云端网关误拦 URL。
-- 读大文件前优先调用 `code_outline` + `search_text` + 分段 `read_file`；高复杂度并发/架构审查可调用 `gpt_unlimited_ask` (`effort: "high"` / `"xhigh"` / `"max"`) 双脑把关。
-- **输出风格铁律（默认大白话）**：除非用户主动索要底层代码或技术细节，所有回复默认只用 2～4 句日常大白话直接汇报结论与结果，严禁画大表格、严禁列冗长清单、严禁堆砌函数名和专业术语。
+- 处理已授权的本机文件、代码、终端、Git 和快照任务时，优先使用 antigravity-hub。普通聊天无需调用工具。
+- 先确认工作目录。处理大文件时，用 code_outline 和 search_text 定位，再用 read_file 读取必要的片段。
+- 写入前确认目标，保留可用的快照。后台命令通过原 command_id 调用 read_output，避免重复启动。进程退出且测试实际通过，才报告验证成功。
+- 新的共享信息请求留给用户核对。对外发布、不可恢复的删除和生产变更须有明确授权。
