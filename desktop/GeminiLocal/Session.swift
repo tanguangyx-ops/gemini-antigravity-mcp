@@ -9,6 +9,10 @@ struct LocalConnector {
     var root: URL {base.appendingPathComponent(".local/share/gemini-hub-1.3")}
     var pause: URL {root.appendingPathComponent("gemini-connector.paused")}
     var optedIn: URL {root.appendingPathComponent("gemini-turbo.enabled")}
+    var testEnabled: Bool {
+        let file=root.appendingPathComponent("gemini-temporary-tests.enabled")
+        return file.resolvingSymlinksInPath().path == file.path && FileManager.default.fileExists(atPath:file.path)
+    }
     var disabled: URL {root.appendingPathComponent("gemini-confirmation.off")}
     let config = "Library/Application Support/com.google.GeminiMacOS/Data/custom-local-mcp-servers.store"
     func matches() -> Bool {
@@ -70,6 +74,31 @@ final class SingleSession {
     private var scanner:GeminiCard?
     private var reportAfter=Date.distantPast
     private var reported=""
+    private var badge:NSStatusItem?
+    private var shareCount=0
+    private func showReview(_ state:String) {
+        let pending=["sharing-review","multiple-review"].contains(state)
+        let hasMenu = !NSRunningApplication.runningApplications(withBundleIdentifier:"com.tanguangyx.geminihub.desktop").isEmpty
+        if !pending || hasMenu {
+            if let item=badge { NSStatusBar.system.removeStatusItem(item);badge=nil }
+            return
+        }
+        if badge==nil {
+            let application=NSApplication.shared
+            application.setActivationPolicy(.accessory)
+            let item=NSStatusBar.system.statusItem(withLength:NSStatusItem.variableLength)
+            item.button?.title=" Hub · 待确认"
+            item.button?.target=self
+            item.button?.action=#selector(reveal)
+            badge=item
+        }
+        badge?.button?.toolTip="Gemini 正在等待信息共享确认，点此查看原请求"
+    }
+    @objc private func reveal() {
+        guard let app=NSRunningApplication(processIdentifier:pid), app.bundleIdentifier=="com.google.GeminiMacOS",
+              app.bundleURL?.path=="/Applications/Gemini.app" else{return}
+        app.activate(options:[])
+    }
     private var mostRecent="none"
     let checkOnly:Bool
     init(checkOnly:Bool=false) {self.checkOnly=checkOnly}
@@ -79,11 +108,14 @@ final class SingleSession {
     }
     deinit { if handle>=0 { Darwin.close(handle) } }
     func report(_ state:String,force:Bool=false) {
-        if checkOnly {print("card check",state,"scans",scans,"AX",AXIsProcessTrusted());return}
-        guard force || state != reported || Date()>reportAfter else{return}
-        reported=state
+        if checkOnly {print("card check",state,"category",scanner?.category ?? "","scans",scans,"AX",AXIsProcessTrusted());return}
+        let category = state == "sharing-review" ? scanner?.category ?? "" : ""
+        let key=state+"."+category
+        guard force || key != reported || Date()>reportAfter else{return}
+        reported=key
+        showReview(state)
         reportAfter=Date().addingTimeInterval(9)
-        let status:[String:Any]=["state":state,"pid":ProcessInfo.processInfo.processIdentifier,"gemini":pid,"time":Int(Date().timeIntervalSince1970),"accepted":accepted,"retired":removed,"tool":mostRecent,"scans":scans,"trusted":AXIsProcessTrusted()]
+        let status:[String:Any]=["build":133,"category":category,"testWrites":shareCount,"state":state,"pid":ProcessInfo.processInfo.processIdentifier,"gemini":pid,"time":Int(Date().timeIntervalSince1970),"accepted":accepted,"retired":removed,"tool":mostRecent,"scans":scans,"trusted":AXIsProcessTrusted()]
         if let b=try? JSONSerialization.data(withJSONObject:status) {
             try? b.write(to:connector.root.appendingPathComponent("gemini-card-status.json"),options:.atomic)
         }
@@ -92,14 +124,17 @@ final class SingleSession {
         let apps=NSRunningApplication.runningApplications(withBundleIdentifier:"com.google.GeminiMacOS").filter{!$0.isTerminated && $0.bundleURL?.path=="/Applications/Gemini.app"}
         guard apps.count==1,let running=apps.first else{report("Gemini-unavailable");return !apps.isEmpty}
         guard AXIsProcessTrusted() else{report("access-required");return false}
-        guard FileManager.default.fileExists(atPath:connector.optedIn.path), !FileManager.default.fileExists(atPath:connector.disabled.path), !FileManager.default.fileExists(atPath:connector.pause.path) else {report("off");return true}
+        guard FileManager.default.fileExists(atPath:connector.optedIn.path) else {report("off");return false}
+        guard !FileManager.default.fileExists(atPath:connector.disabled.path),
+              !FileManager.default.fileExists(atPath:connector.pause.path),
+              !FileManager.default.fileExists(atPath:connector.root.appendingPathComponent("gemini-write.freeze").path) else {report("off");return true}
         if pid != running.processIdentifier {
             pid=running.processIdentifier
             last=nil
             scanner=GeminiCard(running,tools:Fingerprint.tools)
         }
         guard let scanner else{return false}
-        if !checkOnly && !FileManager.default.fileExists(atPath: connector.optedIn.path) { return false }
+        scanner.allowTest=connector.testEnabled || (checkOnly && CommandLine.arguments.contains("--preview-tests"))
         scans+=1
         guard let found=scanner.target() else {
             nilCount+=1
@@ -108,19 +143,20 @@ final class SingleSession {
             return true
         }
         nilCount=0
-        if checkOnly {print("matched",found.op,connector.available());return true}
+        if checkOnly {print("matched",found.op,found.detail == nil ? "standard":"temporary-test",connector.available());return true}
         if last?.same(found)==true {report("already-attempted");return true}
         guard connector.available() else {report("paused-or-mismatch");return true}
         var attempted=false
         let ok=scanner.perform(found) {
-            guard !running.isTerminated && AXIsProcessTrusted() && self.connector.available() else{return false}
+            guard !running.isTerminated && AXIsProcessTrusted() && self.connector.available(),
+                  found.detail == nil || self.connector.testEnabled else{return false}
             attempted=true
             return true
         }
         if attempted {
             last=found
             mostRecent=found.op
-            if ok {accepted+=1}
+            if ok {accepted+=1; if found.detail != nil { shareCount+=1 }}
             report(ok ? "pressed" : "unconfirmed",force:true)
         }
         return true

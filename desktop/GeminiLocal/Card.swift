@@ -35,12 +35,51 @@ enum PendingCard {
             && [["Don’t allow","Allow"],["Don't allow","Allow"]].contains(controls)
     }
 }
+// Detail text never leaves this process. Only a category goes into the menu.
+enum ShareReview {
+    static func category(_ detail: String) -> String {
+        let text = detail.lowercased()
+        func has(_ words: [String]) -> Bool { words.contains { text.contains($0) } }
+        let titles = has(["window", "窗口", "title of", "axtitle"])
+        let files = has(["/library/", "/users/", "目录", "containers/", "~/"])
+        if titles && files { return "windows-folders" }
+        if titles { return "windows" }
+        if files { return "folders" }
+        if has(["write file","write_file","写入文件"]) { return "write" }
+        if has(["read file","read_file","读取文件"]) { return "read" }
+        if has(["pgrep", "进程", "ps aux"]) { return "process" }
+        if has(["exec command","exec_command"]) { return "command" }
+        return "other"
+    }
+
+    // Only a new, direct, non-executable text file in the local temporary directory.
+    static func temporaryTest(_ detail: String, absent: (String)->Bool = missing) -> String? {
+        var fields = detail.components(separatedBy:"\n")
+        if fields.last == "" { fields.removeLast() }
+        guard fields.count == 3,
+              ["• 工具：Write file","• Tool: Write file","• 工具：Write_file","• Tool: Write_file"].contains(fields[0]),
+              fields[1].hasPrefix("• "), fields[2].hasPrefix("• ") else { return nil }
+        let paths=fields.suffix(2).filter{$0.hasPrefix("• Path: ")}
+        let content=fields.suffix(2).filter{["• Content b64: …","• Content: …"].contains($0)}
+        guard paths.count == 1, content.count == 1 else {return nil}
+        let path=String(paths[0].dropFirst("• Path: ".count))
+        guard path.utf8.count < 110,
+              path.range(of:#"\A/(?:private/)?tmp/[a-zA-Z0-9][a-zA-Z0-9_-]{0,79}\.txt\z"#,options:.regularExpression) != nil,
+              path.range(of:#"(?i)(?:^|[/_-])test(?:[0-9]*[._-])"#, options:.regularExpression) != nil, absent(path) else { return nil }
+        return path
+    }
+    static func missing(_ path:String) -> Bool {
+        var metadata=stat()
+        return lstat(path,&metadata) == -1 && errno == ENOENT
+    }
+}
 struct HubMatch {
     let window, row, card, button: AXUIElement
     let op, question, buttonLabel: String
+    var detail: String? = nil
     func same(_ next: HubMatch) -> Bool {
         CFEqual(window,next.window) && CFEqual(row,next.row) && CFEqual(card,next.card)
-        && CFEqual(button,next.button) && op == next.op && question == next.question && buttonLabel == next.buttonLabel
+        && CFEqual(button,next.button) && detail == next.detail && op == next.op && question == next.question && buttonLabel == next.buttonLabel
     }
 }
 final class GeminiCard {
@@ -49,6 +88,8 @@ final class GeminiCard {
     let tools:Set<String>
     var info = false
     private(set) var state = "unavailable"
+    private(set) var category = ""
+    var allowTest = false
     init(_ process: NSRunningApplication, tools: Set<String>) {
         pid = process.processIdentifier
         app = AXUIElementCreateApplication(pid)
@@ -97,12 +138,14 @@ final class GeminiCard {
     }
     func target() -> HubMatch? {
         state="unavailable"
+        category=""
         let windows=kids(app,"AXWindows")
         guard windows.count==1,let w=windows.first, kids(w,"AXSheets").isEmpty,
               attr(w,"AXMinimized") as? Bool != true,
               let list=transcript(w) else{if info{print("no unique transcript",windows.count)};return nil}
         let rows=kids(list).suffix(8).reversed().filter{self.role($0)=="AXRow"}
         var candidates=[HubMatch]()
+        var panels=0
         for row in rows.prefix(4) {
             let cells=ofRole(row,"AXCell")
             guard cells.count==1 else{return nil}
@@ -118,12 +161,21 @@ final class GeminiCard {
                 for card in ofRole(wrapper,"AXGroup") {
                     let children=kids(card)
                     let roles=children.map(role)
+                    if roles.first == "AXHeading" && roles.suffix(2).allSatisfy({ $0 == "AXButton" }) {
+                        panels += 1
+                    }
                     if roles == ["AXHeading","AXStaticText","AXStaticText","AXStaticText","AXButton","AXButton"] {
                         let labels=children.suffix(2).map(label)
                         if PendingCard.isDisclosure(provider:label(children[0]), prompt:string(children[1],"AXValue"), controls:labels, waiting:waiting)
                             && zip(children.suffix(2),labels).allSatisfy({ id($0.0)=="tab_stop_"+$0.1 && canPress($0.0) }) {
+                            let detail=string(children[2],"AXValue")
+                            category=ShareReview.category(detail)
                             state="sharing-review"
-                            return nil
+                            if allowTest, ShareReview.temporaryTest(detail) != nil {
+                                candidates.append(HubMatch(window:w,row:row,card:card,button:children[5],
+                                    op:"write_file",question:string(children[1],"AXValue"),buttonLabel:labels[1],detail:detail))
+                            }
+                            continue
                         }
                     }
                     guard roles.count == 6, roles[0]=="AXHeading", ["AXButton","AXStaticText"].contains(roles[1]),
@@ -144,11 +196,15 @@ final class GeminiCard {
             }
             break
         }
-        return candidates.count==1 ? candidates[0] : nil
+        if panels > 1 { state="multiple-review"; category=""; return nil }
+        return candidates.count==1 && panels==1 ? candidates[0] : nil
     }
     func perform(_ first:HubMatch, allowed:()->Bool)->Bool {
         Thread.sleep(forTimeInterval:0.18)
-        guard allowed(),let again=target(),first.same(again),canPress(again.button),id(again.button)=="tab_stop_"+again.buttonLabel else{return false}
+        guard let again=target(),first.same(again),canPress(again.button),id(again.button)=="tab_stop_"+again.buttonLabel, allowed() else{return false}
+        if let detail=again.detail {
+            guard allowTest, ShareReview.temporaryTest(detail) != nil else{return false}
+        }
         let result=AXUIElementPerformAction(again.button,"AXPress" as CFString)
         if info { print("Gemini Hub",again.op,"native permission result",result.rawValue) }
         return result == .success

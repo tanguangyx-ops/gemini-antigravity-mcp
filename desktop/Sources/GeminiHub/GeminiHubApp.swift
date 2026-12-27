@@ -21,6 +21,7 @@ final class MenuController: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let requests = NSMenuItem()
     private let result = NSMenuItem()
     private let toggle = NSMenuItem()
+    private let tests = NSMenuItem()
     private let binding = NSMenuItem()
     private let pause = NSMenuItem()
     private let period = NSMenuItem()
@@ -66,6 +67,8 @@ final class MenuController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         item(profile, "", "slider.horizontal.3")
         menu.addItem(.separator())
         item(toggle, "开启 Turbo", "bolt.fill", #selector(switchMode))
+        item(tests, "临时测试文本自动确认", "doc.text", #selector(toggleTests))
+        tests.isHidden = true
         item(period, "本次时长", "timer")
         period.isEnabled = true
         let durations = NSMenu()
@@ -134,6 +137,12 @@ final class MenuController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if nativeBridge {
             for row in [binding, session, alerts, period, result] { row.isHidden = true }
             let enabled = standalone.map { FileManager.default.fileExists(atPath:$0.turboFlag.path) } ?? false
+            if let local=standalone {
+                let opted=FileManager.default.fileExists(atPath:local.data.appendingPathComponent("gemini-temporary-tests.enabled").path)
+                tests.isHidden=false
+                tests.state=opted ? .on : .off
+                tests.isEnabled=opted || (enabled && !freeze && connected)
+            }
             toggle.title = enabled ? "关闭 Gemini 工具自动确认" : "开启 Turbo · 自动选择始终允许…"
             toggle.isEnabled = enabled || (connected && !freeze)
             access.isHidden = !enabled || AXIsProcessTrusted()
@@ -149,7 +158,11 @@ final class MenuController: NSObject, NSApplicationDelegate, NSMenuDelegate {
                let stamp = status["time"] as? Int, abs(Date().timeIntervalSince1970 - Double(stamp)) < 25 {
                 switch status["state"] as? String {
                 case "sharing-review":
-                    requests.title = "信息共享待确认，请在 Gemini 核对"
+                    let labels = ["windows-folders":"窗口标题和目录","windows":"窗口信息","folders":"本机目录","write":"文件写入","read":"文件读取","process":"进程信息","command":"命令参数"]
+                    requests.title = (labels[status["category"] as? String ?? ""] ?? "信息共享") + "待确认，请在 Gemini 核对"
+                    button.button?.title = " Hub · 待确认"
+                case "multiple-review":
+                    requests.title = "有多张确认卡，请在 Gemini 核对"
                     button.button?.title = " Hub · 待确认"
                 case "waiting-for-input": requests.title = "Gemini 正在等待输入"
                 case "access-required": requests.title = "请检查辅助功能授权"
@@ -241,6 +254,22 @@ final class MenuController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
     }
     @objc private func choose(_ sender: NSMenuItem) { if !active { minutes = sender.tag; render() } }
+    @objc private func toggleTests() {
+        guard nativeBridge, let local=standalone else {return}
+        let file=local.data.appendingPathComponent("gemini-temporary-tests.enabled")
+        let enable = !FileManager.default.fileExists(atPath:file.path)
+        if enable {
+            let alert=NSAlert()
+            alert.messageText="允许本机 Hub 新建测试文本？"
+            alert.informativeText="仅限 Turbo 下在 /tmp 直接新建文件名含 test 的 .txt。Gemini 可能省略正文，助手会对符合条件的单次共享卡选择允许。不会覆盖现有文件。"
+            alert.addButton(withTitle:"取消")
+            alert.addButton(withTitle:"开启")
+            guard alert.runModal() == .alertSecondButtonReturn else{return}
+        }
+        do {try local.setFlag(file,enabled:enable)}
+        catch {NSAlert(error:error).runModal()}
+        render()
+    }
     @objc private func switchMode() {
         if let local = standalone, nativeBridge {
             let enable = !FileManager.default.fileExists(atPath:local.turboFlag.path)

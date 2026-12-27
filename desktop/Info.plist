@@ -10,11 +10,11 @@
     <key>CFBundlePackageType</key><string>APPL</string>
     <key>CFBundleIconFile</key><string>AppIcon.icns</string>
     <key>CFBundleShortVersionString</key><string>1.3.0</string>
-    <key>CFBundleVersion</key><string>132</string>
+    <key>CFBundleVersion</key><string>133</string>
     <key>LSMinimumSystemVersion</key><string>13.0</string>
     <key>LSUIElement</key><true/>
     <key>LSMultipleInstancesProhibited</key><true/>
     <key>NSHighResolutionCapable</key><true/>
-    <key>NSAccessibilityUsageDescription</key><string>开启 Turbo 后，识别 Gemini 当前对话中的本机 Hub 工具授权卡。信息共享由用户确认。</string>
+    <key>NSAccessibilityUsageDescription</key><string>开启 Turbo 后，识别 Gemini 当前对话中的本机 Hub 工具授权卡。临时测试文本可单独开启自动确认，其他共享由用户核对。</string>
 </dict>
 </plist>

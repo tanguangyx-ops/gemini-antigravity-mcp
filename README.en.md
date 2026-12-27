@@ -16,7 +16,7 @@ Keep your existing entry and check that the command ends in `gemini-hub-1.3/agy-
 
 ## Permissions
 
-Desktop Turbo is opt-in. With Accessibility permission it can select Always allow for recognized tool cards from the registered local connector, including commands, writes and deletes. Gemini retains saved permissions until you revoke them in the app. Information sharing requires separate review. A write freeze affects future operations. It does not interrupt a running command.
+Desktop Turbo is opt-in. With Accessibility permission it can select Always allow for recognized tool cards from the registered local connector, including commands, writes and deletes. Gemini retains saved permissions until you revoke them in the app. Build 133 shows pending information sharing in the menu bar. A separate option, off by default, can approve a single local test write when Gemini shows a new text file directly under /tmp with a test marker in the name. The body can be elided. The helper checks the path again before acting. Other disclosures require review, including window titles and application directories. A write freeze affects future operations. It does not interrupt a running command.
 
 ## Optional gateway
 

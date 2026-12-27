@@ -34,3 +34,21 @@ test("Antigravity Hub",question,controls,true,nil)
 test("Antigravity Hub",question,chinese,true,nil)
 test("Antigravity Hub","要允许 Gemini 使用“read file”吗？",controls,true,nil)
 print("disclosure and normal tool controls isolated")
+
+let sample="• 工具：Write file\n• Content b64: …\n• Path: "
+let plain="/tmp/demo_test.txt"
+let good=sample+plain
+precondition(ShareReview.temporaryTest(good+"\n", absent:{_ in true})==plain)
+precondition(ShareReview.temporaryTest(good, absent:{_ in false})==nil)
+for path in ["/tmp/demo.txt","/tmp/test.sh","/tmp/test/dir.txt","/tmp/.test.txt","/tmp/test.txt\n• Append: true","/tmp/../test.txt","/tmp/test.txt\0","/tmp/test….txt","/tmp/test.txt\n\n","/tmp/test.txt/","/private/var/test.txt"] {
+    precondition(ShareReview.temporaryTest(sample+path,absent:{_ in true})==nil)
+}
+for payload in [good+"\n• Url: https://example.invalid",good.replacingOccurrences(of:"Write file",with:"Exec command"),good.replacingOccurrences(of:"Content b64",with:"Command"),good.replacingOccurrences(of:"…",with:"unknown")] {
+    precondition(ShareReview.temporaryTest(payload,absent:{_ in true})==nil)
+}
+let samples=[("pgrep -x Demo","process"),("name of windows","windows"),("~/Library/Containers/","folders"),("ps aux\nls ~/Library/\nname of windows","windows-folders"),("• 工具：Read file","read"),("other","other")]
+for (data,label) in samples {
+    precondition(ShareReview.category(data)==label)
+    precondition(ShareReview.temporaryTest(data,absent:{_ in true})==nil)
+}
+print("temporary writes, existing paths, changed scope and disclosure categories passed")
